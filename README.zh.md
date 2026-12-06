@@ -131,7 +131,7 @@ RSS 的字节数优先取 `nyaa:size`；没有时用 torrent enclosure 里纯数
 <a id="known-limitations-and-deferred-work"></a>
 
 - **默认产品不含本包。** 通过 profile bundle 安装，或用测试 overlay 挂载源码；随产品发布的 Web 组合不包含它。
-- **构建需要 DSH 检出。** Typert 生成只在 workspace 内识别协议包，所以 `scripts/build-bundle.sh` 通过 `$DSH_CHECKOUT` 构建；不依赖检出的构建在 #11 中仍标为 `NOT_VERIFIED`。
+- **构建需要已预构建的只读 DSH 检出。** `scripts/build-bundle.sh` 通过本地 `scripts/generate-typert.ts` 生成 Typert 元数据，只读软链 `$DSH_HARNESS_DIR`（或 `$DSH_CHECKOUT`，需先在该目录执行过 `pnpm install && pnpm run build:artifacts`）的构建产物，将 `fast-xml-validator` 一次安装到已忽略的 `node_modules/.standalone-deps`，在 `dsh-downloader` 内独立完成 Host、Typert 与 Client 构建，不修改 `deepseek-harness`。
 - **发现范围就是源本身。** 关键词搜索只是重新划定配置的 RSS 源，没有独立搜索索引，因此关键词只能找到该源当前提供的内容。
 - **每个 profile 一个存储文件。** 提交记录追加到单个 JSON 文件；两个 harness 进程写同一 profile 时既无锁也无事务协调。
 - **aria2 token 来自外部。** 端点缺少匹配 `tokenRef` 的凭证时返回 aria2 错误码 1，本包以 `Aria2AuthError` 显式失败，不重试。
@@ -143,6 +143,6 @@ RSS 的字节数优先取 `nyaa:size`；没有时用 torrent enclosure 里纯数
 <details>
 <summary>维护者工作上下文——点击展开</summary>
 
-本包在 `aaeviru/dsh-downloader` 开发，以 `packages/experimental/dsh-downloader` 进入 harness 检出目录。依赖只能在 harness 根目录解析（`pnpm install --filter dsh-downloader`），由此产生的 `pnpm-lock.yaml` importer 行永远不要提交——CI 上没有这个目录。[`docs/HANDOFF.md`](docs/HANDOFF.md) 记录了接线方式、门禁命令与 issue 优先的协作协议。
+本包在 `aaeviru/dsh-downloader` 内独立开发与构建，仅只读引用 `deepseek-harness` 检出（`DSH_HARNESS_DIR` 或 `DSH_CHECKOUT`）。运行 `./scripts/build-bundle.sh` 刷新本地 `node_modules` 软链、生成 `lib/typert.*`、编译打包、审计宿主外部导入并同步 `bundle/`；运行 `./node_modules/.bin/vitest run --coverage` 执行测试与覆盖率，运行 `./scripts/pack.sh` 与 `./scripts/verify-install.sh` 打包和验收隔离 profile 安装。[`docs/HANDOFF.md`](docs/HANDOFF.md) 记录了门禁命令与 issue 优先的协作协议。
 
 </details>

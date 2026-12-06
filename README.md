@@ -131,7 +131,7 @@ Unchanged tool declarations preserve a stable request prefix. Tool calls and res
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Not shipped in the default product.** Install it as a profile bundle, or mount the source through a test overlay; the shipped Web composition does not include it.
-- **Building needs a DSH checkout.** Typert generation only recognizes the protocol package inside a workspace, so `scripts/build-bundle.sh` builds through `$DSH_CHECKOUT`; a checkout-free build stays `NOT_VERIFIED` in issue #11.
+- **Building needs a prebuilt read-only DSH checkout.** `scripts/build-bundle.sh` generates Typert metadata locally via `scripts/generate-typert.ts`, symlinks read-only built packages from `$DSH_HARNESS_DIR` (or `$DSH_CHECKOUT`, after running `pnpm install && pnpm run build:artifacts` there), installs `fast-xml-validator` once into gitignored `node_modules/.standalone-deps`, and builds Host, Typert, and Client artifacts inside `dsh-downloader` without modifying `deepseek-harness`.
 - **Discovery is feed-scoped.** Keyword search re-scopes the configured RSS feed; there is no separate search index, so a keyword only finds what that feed currently serves.
 - **One store file per profile.** Submissions append to a single JSON file; two harness processes writing the same profile coordinate through neither a lock nor a transaction.
 - **The aria2 token is external.** An endpoint without a matching `tokenRef` credential answers with aria2 error code 1, which surfaces as `Aria2AuthError` instead of a retry.
@@ -143,6 +143,6 @@ Unchanged tool declarations preserve a stable request prefix. Tool calls and res
 <details>
 <summary>Working context for maintainers — click to expand</summary>
 
-This package is developed in `aaeviru/dsh-downloader` and enters the harness checkout as `packages/experimental/dsh-downloader`. Dependencies resolve only from the harness root (`pnpm install --filter dsh-downloader`), and the resulting `pnpm-lock.yaml` importer line must never be committed because CI has no such directory. [`docs/HANDOFF.md`](docs/HANDOFF.md) records the wiring, the gate commands, and the issue-first collaboration protocol.
+This package is developed and built standalone in `aaeviru/dsh-downloader` using a read-only `deepseek-harness` checkout (`DSH_HARNESS_DIR` or `DSH_CHECKOUT`). Run `./scripts/build-bundle.sh` to refresh `node_modules` symlinks, regenerate `lib/typert.*`, compile, bundle, audit external host imports, and sync `bundle/`. Run `./node_modules/.bin/vitest run --coverage` for unit and client tests, `./scripts/pack.sh` to pack the `.tgz`, and `./scripts/verify-install.sh` to verify clean profile installation. [`docs/HANDOFF.md`](docs/HANDOFF.md) records the gate commands and issue-first workflow.
 
 </details>

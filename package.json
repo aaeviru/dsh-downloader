@@ -31,15 +31,18 @@
     "./locale/*.json": "./locale/*.json"
   },
   "scripts": {
-    "bundle": "tsc -b . && tsx ../../../scripts/generate-typert.ts && tsdown",
-    "watch": "tsdown --watch"
+    "bundle": "bash ./scripts/build-bundle.sh",
+    "pack:tgz": "bash ./scripts/pack.sh",
+    "test": "./node_modules/.bin/vitest run",
+    "test:coverage": "./node_modules/.bin/vitest run --coverage",
+    "watch": "node --experimental-strip-types ./scripts/generate-typert.ts && ./node_modules/.bin/tsdown --watch"
   },
   "dependencies": {
     "@deepseek-ai/dsh-tools": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:*",
     "@deepseek-ai/dsh-credentials": "workspace:*",
     "@deepseek-ai/dsh-typert-protocol": "workspace:*",
-    "zod": "4.4.3"
+    "zod": "4.6.6"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "workspace:~",

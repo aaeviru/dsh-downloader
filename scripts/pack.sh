@@ -1,14 +1,12 @@
 #!/usr/bin/env bash
 # Produce the installable tarball from the committed bundle directory.
-#
-# Install that tarball (`dsh plugin add <tgz>`). Installing the bundle directory
-# directly records a `link:` dependency, which never resolves the plugin's
-# runtime dependencies and leaves the Host unable to import it.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:-$ROOT/dist}"
 mkdir -p "$OUT"
-rm -f "$OUT"/*.tgz
-(cd "$ROOT/bundle" && pnpm pack --pack-destination "$OUT" >/dev/null)
-ls -1 "$OUT"/*.tgz
+OUT_ABS="$(cd -- "$OUT" && pwd)"
+rm -f "$OUT_ABS"/*.tgz
+export NPM_CONFIG_CACHE="${NPM_CONFIG_CACHE:-${TMPDIR:-/tmp}/dsh-downloader-npm-cache}"
+(cd "$ROOT/bundle" && npm pack --quiet --pack-destination "$OUT_ABS" >/dev/null)
+ls -1 "$OUT_ABS"/*.tgz
