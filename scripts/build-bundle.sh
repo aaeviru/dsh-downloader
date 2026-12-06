@@ -20,6 +20,11 @@ if [[ ! -d "$HARNESS_DIR/packages/typert/protocol" ]]; then
   exit 1
 fi
 
+if [[ ! -d "$HARNESS_DIR/vendor/cordis/lib" ]]; then
+  echo "build-bundle: deepseek-harness at $HARNESS_DIR has no built artifacts (run 'pnpm install && pnpm run build:artifacts' in $HARNESS_DIR first)" >&2
+  exit 1
+fi
+
 link_pnpm_pkg() {
   local pkg="$1"
   local dest="$2"

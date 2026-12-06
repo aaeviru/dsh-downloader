@@ -131,7 +131,7 @@ RSS 的字节数优先取 `nyaa:size`；没有时用 torrent enclosure 里纯数
 <a id="known-limitations-and-deferred-work"></a>
 
 - **默认产品不含本包。** 通过 profile bundle 安装，或用测试 overlay 挂载源码；随产品发布的 Web 组合不包含它。
-- **构建需要只读的 DSH 检出。** `scripts/build-bundle.sh` 通过本地 `scripts/generate-typert.ts` 生成 Typert 元数据，只读软链 `$DSH_HARNESS_DIR`（或 `$DSH_CHECKOUT`）中的依赖，在 `dsh-downloader` 内独立完成 Host、Typert 与 Client 构建，不修改 `deepseek-harness`。
+- **构建需要已预构建的只读 DSH 检出。** `scripts/build-bundle.sh` 通过本地 `scripts/generate-typert.ts` 生成 Typert 元数据，只读软链 `$DSH_HARNESS_DIR`（或 `$DSH_CHECKOUT`，需先在该目录执行过 `pnpm install && pnpm run build:artifacts`）的构建产物，将 `fast-xml-validator` 一次安装到已忽略的 `node_modules/.standalone-deps`，在 `dsh-downloader` 内独立完成 Host、Typert 与 Client 构建，不修改 `deepseek-harness`。
 - **发现范围就是源本身。** 关键词搜索只是重新划定配置的 RSS 源，没有独立搜索索引，因此关键词只能找到该源当前提供的内容。
 - **每个 profile 一个存储文件。** 提交记录追加到单个 JSON 文件；两个 harness 进程写同一 profile 时既无锁也无事务协调。
 - **aria2 token 来自外部。** 端点缺少匹配 `tokenRef` 的凭证时返回 aria2 错误码 1，本包以 `Aria2AuthError` 显式失败，不重试。

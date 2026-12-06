@@ -131,7 +131,7 @@ Unchanged tool declarations preserve a stable request prefix. Tool calls and res
 <a id="known-limitations-and-deferred-work"></a>
 
 - **Not shipped in the default product.** Install it as a profile bundle, or mount the source through a test overlay; the shipped Web composition does not include it.
-- **Building needs a read-only DSH checkout.** `scripts/build-bundle.sh` generates Typert metadata locally via `scripts/generate-typert.ts`, symlinks read-only packages from `$DSH_HARNESS_DIR` (or `$DSH_CHECKOUT`), and builds Host, Typert, and Client artifacts inside `dsh-downloader` without modifying `deepseek-harness`.
+- **Building needs a prebuilt read-only DSH checkout.** `scripts/build-bundle.sh` generates Typert metadata locally via `scripts/generate-typert.ts`, symlinks read-only built packages from `$DSH_HARNESS_DIR` (or `$DSH_CHECKOUT`, after running `pnpm install && pnpm run build:artifacts` there), installs `fast-xml-validator` once into gitignored `node_modules/.standalone-deps`, and builds Host, Typert, and Client artifacts inside `dsh-downloader` without modifying `deepseek-harness`.
 - **Discovery is feed-scoped.** Keyword search re-scopes the configured RSS feed; there is no separate search index, so a keyword only finds what that feed currently serves.
 - **One store file per profile.** Submissions append to a single JSON file; two harness processes writing the same profile coordinate through neither a lock nor a transaction.
 - **The aria2 token is external.** An endpoint without a matching `tokenRef` credential answers with aria2 error code 1, which surfaces as `Aria2AuthError` instead of a retry.

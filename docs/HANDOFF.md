@@ -23,9 +23,9 @@ DSH Web profile 的沙箱配置独立于 Codex：`~/.dsh/profiles/web/cordis.pat
 
 ### 独立构建与依赖接线（Issue #11 B1 已落地）
 
-在任意干净 worktree 中执行一次 `./scripts/build-bundle.sh` 即可完成：
+前提：只读 `deepseek-harness` 检出已执行过 `pnpm install && pnpm run build:artifacts`。在任意干净 worktree 中执行一次 `./scripts/build-bundle.sh` 即可完成：
 
-1. 将只读 `deepseek-harness` 依赖软链进本仓本地 `node_modules/`（不修改 `deepseek-harness` 的 `pnpm-lock.yaml` 或根 `tsconfig`）；
+1. 将只读 `deepseek-harness` 依赖软链进本仓本地 `node_modules/`，并将 `fast-xml-validator@1.4.2` 一次安装到已 gitignore 的 `node_modules/.standalone-deps`（不修改 `deepseek-harness` 的 `pnpm-lock.yaml` 或根 `tsconfig`）；
 2. 运行本仓 `scripts/generate-typert.ts` 生成 `lib/typert.*`；
 3. 执行 `tsc -b .` 与 `tsdown`（含 `typert.host.js` 自包含 companion 打包）；
 4. 同步产物至 `bundle/` 并用 TypeScript 词法分析器审计 `bundle/lib/index.js`（仅允许 `@deepseek-ai/cordis` 与 `node:*`）与 `bundle/lib/typert.host.js`（零外部依赖）。
