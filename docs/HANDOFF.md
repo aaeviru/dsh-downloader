@@ -6,9 +6,8 @@
 
 | 项 | 值 |
 |---|---|
-| 插件仓库 | `~/projects/dsh-downloader`（git 远端 `aaeviru/dsh-downloader`）；任务实现使用独立 worktree，分支用 `git branch --show-current` 核实 |
-| 工作区内的入口 | `packages/experimental/dsh-downloader`（当前是**真实目录副本**，由 `scripts/build-bundle.sh` 从本仓同步；历史记录里的符号链接方案已不再使用） |
-| 污染防护 | dsh 仓库的 `.git/info/exclude` 已加该路径，`git status` 不显示 |
+| 插件仓库 | `~/projects/project/dsh-downloader`（git 远端 `aaeviru/dsh-downloader`）；任务实现使用独立 worktree，分支用 `git branch --show-current` 核实 |
+| DSH 只读参考 | `~/projects/project/deepseek-harness`（通过 `DSH_HARNESS_DIR` 或 `DSH_CHECKOUT` 覆盖）；本仓不向 `deepseek-harness` 拷入源码，也不修改其 `tsconfig.*.json` 或 `pnpm-lock.yaml` |
 | 共享会话工作区 | `/home/aaevi/projects`；各仓库保留独立 Git 历史，入口说明见该目录的 `AGENTS.md` |
 | 沙箱模式 | `workspace-write`；以会话实际配置的写根为准 |
 
@@ -22,33 +21,22 @@ DSH Web profile 的沙箱配置独立于 Codex：`~/.dsh/profiles/web/cordis.pat
 
 注意：include 的 patch 是**按 key 浅替换**；覆盖 `sandbox-policy` 条目时需一并写明 `mode` 与 `workspaceRoot`。
 
-### 依赖安装：只能在 harness 根目录跑
+### 独立构建与依赖接线（Issue #11 B1 已落地）
 
-新依赖写进 `package.json` 后，**在 harness 根目录**执行：
+在任意干净 worktree 中执行一次 `./scripts/build-bundle.sh` 即可完成：
 
-```sh
-cd /home/aaevi/projects/deepseek-harness
-pnpm install --filter dsh-downloader
-```
-
-理由：`@deepseek-ai/cordis` 用的是 `workspace:~` 协议，只在 pnpm workspace 内解析。符号链接让这个包**本来就是 workspace 成员**（`pnpm list -r` 会列出 `dsh-downloader@0.0.0 ... (PRIVATE)`），根目录安装会把它当普通成员处理，依赖以 pnpm 软链接进 `node_modules`。
-
-**不要在 `~/projects/dsh-downloader` 里跑任何安装命令**：`npm install` 直接 `EUNSUPPORTEDPROTOCOL: workspace:~`，`pnpm install` 因为没有 workspace 定义也会失败。手工建软链或拷贝目录是错的做法（曾试过一次，已废弃）。
-
-**副作用**：根目录安装会在 `pnpm-lock.yaml` 增加一条 importer 记录（`packages/experimental/dsh-downloader:`）。**这个改动永远不要提交** —— CI 上没有该目录，`--frozen-lockfile` 会失败。`pnpm-lock.yaml` 的 `M` 状态是预期的（`hello-page` 那条也是同样来源）。
+1. 将只读 `deepseek-harness` 依赖软链进本仓本地 `node_modules/`（不修改 `deepseek-harness` 的 `pnpm-lock.yaml` 或根 `tsconfig`）；
+2. 运行本仓 `scripts/generate-typert.ts` 生成 `lib/typert.*`；
+3. 执行 `tsc -b .` 与 `tsdown`（含 `typert.host.js` 自包含 companion 打包）；
+4. 同步产物至 `bundle/` 并用 TypeScript 词法分析器审计 `bundle/lib/index.js`（仅允许 `@deepseek-ai/cordis` 与 `node:*`）与 `bundle/lib/typert.host.js`（零外部依赖）。
 
 ### Lint
 
-包目录被 `.git/info/exclude` 排除，oxlint 在 harness 里会跳过它（`No files found`）。改为从独立仓库目录跑，并把 `--tsconfig` 指向 host 叶配置：
-
 ```sh
-cd ~/projects/dsh-downloader
-~/projects/deepseek-harness/node_modules/.bin/oxlint \
-  -c ~/projects/deepseek-harness/.oxlintrc.json \
-  --tsconfig ./tsconfig.host.json .
+PATH="$PWD/node_modules/.bin:$PATH" ./node_modules/.bin/oxlint \
+  -c /home/aaevi/projects/project/deepseek-harness/.oxlintrc.json \
+  --tsconfig ./tsconfig.host.json src
 ```
-
-为此 `tsconfig.host.json` 设了 `typeRoots: ["<harness>/node_modules/@types"]`（本包不在 harness node_modules 的解析范围内）。
 
 ### 推送
 
@@ -147,21 +135,13 @@ git -c credential.helper='!gh auth git-credential' push
 ## 6. 验收命令（执行者自检，验收方必须重跑）
 
 ```sh
-cd /home/aaevi/projects/deepseek-harness
-pnpm vitest run packages/experimental/dsh-downloader/tests/
-./node_modules/.bin/tsc -b packages/experimental/dsh-downloader
-pnpm exec oxlint -c .oxlintrc.json packages/experimental/dsh-downloader
-
-# 构建 + 产物回填（会先同步源码进检出）
-cd ~/projects/dsh-downloader
-DSH_CHECKOUT=$HOME/projects/deepseek-harness ./scripts/build-bundle.sh
-```
-
-覆盖率（仓库用 v8，按文件 100%）：
-
-```sh
-cd /home/aaevi/projects/dsh-downloader
-/home/aaevi/projects/deepseek-harness/node_modules/.bin/vitest run --coverage --coverage.include='src/**'
+./scripts/build-bundle.sh
+./node_modules/.bin/vitest run --coverage
+PATH="$PWD/node_modules/.bin:$PATH" ./node_modules/.bin/oxlint \
+  -c /home/aaevi/projects/project/deepseek-harness/.oxlintrc.json \
+  --tsconfig ./tsconfig.host.json src
+./scripts/pack.sh
+./scripts/verify-install.sh
 ```
 
 门禁事实：测试 glob 是 `packages/*/*/tests/**/*.spec.{ts,tsx}`（符号链接目录会被扫到）；覆盖率按文件 100%（`packages/*/*/src/**`）；lint 是 **oxlint**（`pnpm exec oxlint -c .oxlintrc.json`），仓库没有 prettier/eslint 配置。
