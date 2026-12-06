@@ -1,22 +1,31 @@
-/**
- * Local test configuration for this standalone repository.
- *
- * Standard TypeScript decorators (used by `@Remote`) are not parsed by Vite's
- * default pipeline, so the DSH checkout's pre-transform plugin is reused. The
- * checkout also supplies the Vitest/TypeScript runtime for this config.
- */
+import fs from 'node:fs'
+import { pathToFileURL } from 'node:url'
 
-import { standardDecoratorPlugin } from '/home/aaevi/projects/deepseek-harness/vitest.shared.ts'
+const harnessDir = process.env.DSH_HARNESS_DIR
+  ?? process.env.DSH_CHECKOUT
+  ?? (fs.existsSync('/home/aaevi/projects/project/deepseek-harness')
+    ? '/home/aaevi/projects/project/deepseek-harness'
+    : '/home/aaevi/projects/deepseek-harness')
+const { standardDecoratorPlugin } = await import(pathToFileURL(`${harnessDir}/vitest.shared.ts`).href)
+
+const execArgv = process.allowedNodeEnvironmentFlags.has('--webstorage')
+  ? ['--no-webstorage']
+  : []
 
 export default {
   plugins: [standardDecoratorPlugin()],
+  oxc: {
+    tsconfig: false,
+    jsx: {
+      runtime: 'automatic' as const,
+    },
+  },
   test: {
     include: ['tests/**/*.spec.{ts,tsx}'],
+    execArgv,
     coverage: {
       provider: 'v8' as const,
       include: ['src/**'],
-      // Client code renders in jsdom through component tests; it is not part of the node coverage gate.
-      // types.ts is a type-only re-export and emits no runtime code.
       exclude: ['src/client/**', 'src/types.ts'],
       thresholds: { perFile: true, statements: 100, branches: 100, functions: 100, lines: 100 },
     },

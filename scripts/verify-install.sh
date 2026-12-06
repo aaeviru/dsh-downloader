@@ -9,13 +9,23 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CHECKOUT="${DSH_CHECKOUT:-$HOME/projects/deepseek-harness}"
+if [[ -n "${DSH_HARNESS_DIR:-}" ]]; then
+  CHECKOUT="${DSH_HARNESS_DIR}"
+elif [[ -n "${DSH_CHECKOUT:-}" ]]; then
+  CHECKOUT="${DSH_CHECKOUT}"
+elif [[ -d "/home/aaevi/projects/project/deepseek-harness" ]]; then
+  CHECKOUT="/home/aaevi/projects/project/deepseek-harness"
+else
+  CHECKOUT="$HOME/projects/deepseek-harness"
+fi
 PACKAGE="@deepseek-ai/dsh-experimental-downloader"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 export DSH_HOME="$WORK/home"
 export XDG_CACHE_HOME="$WORK/cache"
+export NPM_CONFIG_CACHE="$WORK/npm-cache"
+export PATH="$CHECKOUT/node_modules/.bin:$PATH"
 mkdir -p "$DSH_HOME"
 
 echo "verify-install: checking the manifest keeps Host packages out of dependencies"
@@ -29,11 +39,11 @@ if (host.length > 0) {
 "
 
 echo "verify-install: packing $ROOT/bundle"
-(cd "$ROOT/bundle" && pnpm pack --pack-destination "$WORK" >/dev/null)
+(cd "$ROOT/bundle" && npm pack --quiet --pack-destination "$WORK" >/dev/null)
 TGZ="$(ls "$WORK"/*.tgz)"
 
 echo "verify-install: installing $(basename "$TGZ") into a throwaway profile"
-(cd "$CHECKOUT" && pnpm dsh plugin --profile verify add "$TGZ" >/dev/null)
+(cd "$CHECKOUT" && node --import tsx/esm apps/cli/src/bin.ts plugin --profile verify add "$TGZ" >/dev/null)
 
 PROFILE="$DSH_HOME/profiles/verify"
 if grep -q '"link:' "$PROFILE/package.json"; then
@@ -53,11 +63,15 @@ if [[ -n "$POLLUTION" ]]; then
 fi
 
 echo "verify-install: providing the Host peer @deepseek-ai/cordis"
-(cd "$CHECKOUT" && pnpm dsh plugin --profile verify add @deepseek-ai/cordis@~4.1.0 >/dev/null)
+(cd "$CHECKOUT" && node --import tsx/esm apps/cli/src/bin.ts plugin --profile verify add @deepseek-ai/cordis@~4.1.0 >/dev/null)
 
-echo "verify-install: importing $PACKAGE from the profile"
+echo "verify-install: importing $PACKAGE, $PACKAGE/typert, and $PACKAGE/remote from the profile"
 (cd "$PROFILE" && node -e "
-import('$PACKAGE').then(
+Promise.all([
+  import('$PACKAGE'),
+  import('$PACKAGE/typert'),
+  import('$PACKAGE/remote'),
+]).then(
   () => console.log('IMPORT_OK'),
   error => { console.error('IMPORT_FAIL:', error.message); process.exit(1) },
 )")
