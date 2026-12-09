@@ -49,10 +49,11 @@ kind: "package-reference"
 <a id="install-into-a-profile"></a>
 ## 安装到 profile
 
-本包以 DSH bundle 形式安装，`engines.dsh` 兼容范围为 `>=0.2.2-rc.1 <0.2.3`（已在 DSH `0.2.2-rc.5` 上验证）。先打包出 `.tgz`（不要直接 `link:` 安装 `./bundle` 目录），再从内置模板创建 Web profile、安装 tarball 并启动：
+本包以 DSH bundle 形式安装，`engines.dsh` 兼容范围为 `>=0.2.2-rc.1 <0.2.3`（已在 DSH `0.2.2-rc.5` 上验证）。先打包出 `.tgz`（不要直接 `link:` 安装 `./bundle` 目录），用新的 profile 名称从内置 Web 模板做一次性初始化（对已有 profile 重复执行 `--from-default-profile` 会替换整个 profile 目录并清空已装插件与 patch），再安装 tarball 并启动：
 
 ```sh
 ./scripts/pack.sh
+# 仅对全新 profile 执行一次初始化（不要对已有 profile 重复执行）
 dsh --profile demo --from-default-profile web
 dsh plugin --profile demo add ./dist/deepseek-ai-dsh-experimental-downloader-0.6.0.tgz
 dsh --profile demo

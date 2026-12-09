@@ -26,7 +26,7 @@ git -c credential.helper='!gh auth git-credential' push
 ./scripts/build-bundle.sh
 ./node_modules/.bin/vitest run --coverage
 PATH="$PWD/node_modules/.bin:$PATH" ./node_modules/.bin/oxlint \
-  -c "${DSH_HARNESS_DIR:-/home/aaevi/projects/project/deepseek-harness}/.oxlintrc.json" \
+  -c "${DSH_HARNESS_DIR:-${DSH_CHECKOUT:-/home/aaevi/projects/project/deepseek-harness}}/.oxlintrc.json" \
   --tsconfig ./tsconfig.host.json src
 ./scripts/pack.sh
 ./scripts/verify-install.sh
@@ -50,7 +50,7 @@ PATH="$PWD/node_modules/.bin:$PATH" ./node_modules/.bin/oxlint \
 
 ## 4. 安装布局（两个必须规避的陷阱）
 
-1. **严禁使用 `link:` 目录安装**：执行 `dsh plugin add ./bundle` 会写入 `link:` 依赖，包管理器不会解析依赖，导致桌面端组合挂载失败（`desktop welcome: Web RPC failed`）。安装必须走 `./scripts/pack.sh` 产出的 `.tgz`：
+1. **严禁使用 `link:` 目录安装**：执行 `dsh plugin add ./bundle` 会写入 `link:` 依赖，包管理器不会解析依赖，导致桌面端组合挂载失败（`desktop welcome: Web RPC failed`）。安装前先启动一次 DSH Desktop 初始化 `desktop` profile 并完全退出，再安装 `./scripts/pack.sh` 产出的 `.tgz`：
 
 ```sh
 ./scripts/pack.sh

@@ -49,10 +49,11 @@ The panel is optional: it consumes the `download` namespace, occupies the `sideb
 <a id="install-into-a-profile"></a>
 ## Install into a profile
 
-The package installs as a DSH bundle with `engines.dsh: ">=0.2.2-rc.1 <0.2.3"` (verified on DSH `0.2.2-rc.5`). Pack a `.tgz` archive (do not install `./bundle` via `link:`), create a Web profile from the shipped template, install the packed tarball, and boot it:
+The package installs as a DSH bundle with `engines.dsh: ">=0.2.2-rc.1 <0.2.3"` (verified on DSH `0.2.2-rc.5`). Pack a `.tgz` archive (do not install `./bundle` via `link:`), initialize a fresh profile once from the shipped Web template (rerunning `--from-default-profile` replaces an existing profile directory and removes its installed plugins and patch), install the packed tarball, and boot it:
 
 ```sh
 ./scripts/pack.sh
+# One-time initialization for a fresh profile name (do not rerun on an existing profile)
 dsh --profile demo --from-default-profile web
 dsh plugin --profile demo add ./dist/deepseek-ai-dsh-experimental-downloader-0.6.0.tgz
 dsh --profile demo
