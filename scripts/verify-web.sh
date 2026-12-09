@@ -46,6 +46,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
+ORIG_XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 mkdir -p "$WORK/home" "$WORK/data" "$WORK/cache" "$WORK/npm-cache"
 export DSH_HOME="$WORK/home"
 export XDG_DATA_HOME="$WORK/data"
@@ -55,6 +56,8 @@ if [[ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]]; then
   HARNESS_PW_CACHE="$HARNESS_DIR/node_modules/.cache/ms-playwright"
   if [[ -d "$HARNESS_PW_CACHE" ]] && compgen -G "$HARNESS_PW_CACHE/chromium*" >/dev/null; then
     export PLAYWRIGHT_BROWSERS_PATH="$HARNESS_PW_CACHE"
+  else
+    export PLAYWRIGHT_BROWSERS_PATH="$ORIG_XDG_CACHE_HOME/ms-playwright"
   fi
 fi
 export PATH="$HARNESS_DIR/node_modules/.bin:$PATH"
