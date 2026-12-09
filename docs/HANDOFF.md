@@ -1,265 +1,69 @@
 # HANDOFF — dsh-downloader
 
-给下一条会话（尤其是「创造模式」会话）的交接档。所有结论都附了它来自哪一步，避免把记忆当事实。
+给后续会话的交接摘要。协作与审查流程见 [`docs/development/workflow.md`](development/workflow.md)。
 
 ## 1. 仓库与工作区接线
 
 | 项 | 值 |
 |---|---|
-| 插件仓库 | `~/projects/project/dsh-downloader`（git 远端 `aaeviru/dsh-downloader`）；任务实现使用独立 worktree，分支用 `git branch --show-current` 核实 |
-| DSH 只读参考 | `~/projects/project/deepseek-harness`（通过 `DSH_HARNESS_DIR` 或 `DSH_CHECKOUT` 覆盖）；本仓不向 `deepseek-harness` 拷入源码，也不修改其 `tsconfig.*.json` 或 `pnpm-lock.yaml` |
-| 共享会话工作区 | `/home/aaevi/projects`；各仓库保留独立 Git 历史，入口说明见该目录的 `AGENTS.md` |
-| 沙箱模式 | `workspace-write`；以会话实际配置的写根为准 |
+| 插件仓库 | `~/projects/project/dsh-downloader`（远端 `aaeviru/dsh-downloader`）；任务开发使用独立 worktree |
+| DSH 只读参考 | `~/projects/project/deepseek-harness`（可用 `DSH_HARNESS_DIR` 或 `DSH_CHECKOUT` 覆盖，基线 `dsh-v0.2.2-rc.5`）；严禁修改其 workspace、`tsconfig.*.json` 或 `pnpm-lock.yaml` |
+| 共享会话工作区 | `/home/aaevi/projects`（入口见该目录 `AGENTS.md`） |
 
-Codex 会话从 Home Repo 启动：
-
-```sh
-codex -C /home/aaevi/projects
-```
-
-DSH Web profile 的沙箱配置独立于 Codex：`~/.dsh/profiles/web/cordis.patch.yml` 的 `sandbox-policy.workspaceRoot` 默认取启动 cwd，会话指定 cwd 时以会话目录为准。当会话工作区为 `/home/aaevi/projects` 时，所有子仓库已在写根内，无需逐仓增加例外。现有 profile 保留的 hello-page、downloader 目录例外兼容从 harness 子目录启动的旧会话；外部的 `~/.agents` 和 pnpm store 仍是单独的附加写根。
-
-注意：include 的 patch 是**按 key 浅替换**；覆盖 `sandbox-policy` 条目时需一并写明 `mode` 与 `workspaceRoot`。
-
-### 独立构建与依赖接线（Issue #11 B1 已落地）
-
-前提：只读 `deepseek-harness` 检出已执行过 `pnpm install && pnpm run build:artifacts`。在任意干净 worktree 中执行一次 `./scripts/build-bundle.sh` 即可完成：
-
-1. 将只读 `deepseek-harness` 依赖软链进本仓本地 `node_modules/`，并将 `fast-xml-validator@1.4.2` 一次安装到已 gitignore 的 `node_modules/.standalone-deps`（不修改 `deepseek-harness` 的 `pnpm-lock.yaml` 或根 `tsconfig`）；
-2. 运行本仓 `scripts/generate-typert.ts` 生成 `lib/typert.*`；
-3. 执行 `tsc -b .` 与 `tsdown`（含 `typert.host.js` 自包含 companion 打包）；
-4. 同步产物至 `bundle/` 并用 TypeScript 词法分析器审计 `bundle/lib/index.js`（仅允许 `@deepseek-ai/cordis` 与 `node:*`）与 `bundle/lib/typert.host.js`（零外部依赖）。
-
-### Lint
-
-```sh
-PATH="$PWD/node_modules/.bin:$PATH" ./node_modules/.bin/oxlint \
-  -c /home/aaevi/projects/project/deepseek-harness/.oxlintrc.json \
-  --tsconfig ./tsconfig.host.json src
-```
-
-### 推送
-
-需要 gh 凭据助手（沙箱内没有 git 凭据）：
+推送（无凭据环境使用 `gh` 凭据助手）：
 
 ```sh
 git -c credential.helper='!gh auth git-credential' push
 ```
 
-## 2. 已踩过的路径坑
+## 2. 独立构建与门禁命令
 
-1. **`tsconfig.json` 只能用绝对路径**。TypeScript 不解析符号链接，同一份配置无法同时对「符号链接视角」和「真身视角」成立；相对路径在其中一个视角必然解析到错误位置。
-2. **`tsdown.config.ts` 不能用仓库内相对路径**。它从真身目录加载，`../../client/tsdown.client.ts` 会解析到 `~/client`。改为从 `DSH_CHECKOUT`（默认 `/home/aaevi/projects/deepseek-harness`）定位构建预设。
-3. **Codex 的写根须覆盖目标 worktree**。从 `/home/aaevi/projects` 启动可覆盖其下的仓库与 worktree；仅从 harness 子目录启动时，兄弟仓库可能落在写根之外。若 worktree 在共享工作区外，须核对该会话的实际写权限。仓库信任设置与沙箱写根分别核实。
+前提：只读 `deepseek-harness` 检出已执行过 `pnpm install --frozen-lockfile && pnpm run build:artifacts`。
 
-4. **值导入 harness 包必须加项目引用**。`tsconfig.base.json` 的 `paths` 把 `@deepseek-ai/*` 映射到**源码**，而本包 `rootDir` 只有 `src`，于是 `import { defineTool } from '@deepseek-ai/dsh-tools'` 会报 `TS6059/TS6307`（文件不在 rootDir 内）。修法：在 `tsconfig.json` 的 `references` 里加上该包的项目路径（已有 `vendor/cordis` 与 `packages/core/tools` 两条）。只加 `dependencies` 不够。
-
-换机器、改目录名、移植到 Windows 时，要核对构建配置中的绝对路径、项目引用与 `DSH_CHECKOUT`，以及会话工作区和 profile 的外部附加写根。
-
-## 3. 已完成
-
-- 包骨架：`package.json`、`tsconfig.json`、`tsdown.config.ts`、`src/index.ts`（空 `apply`）。
-- `[CONTRACT v1]` 已批准（[#2 comment 6656215906](https://github.com/aaeviru/dsh-downloader/issues/2#issuecomment-6656215906)）。
-- **Phase 1a 已实现并提交**：`6b8e6e2 feat: parse RSS feeds into normalized candidates`。
-  - `src/candidate.ts`：`Candidate`、`normalizeInfoHash`（hex + base32）、`dedupeCandidates`
-  - `src/rss.ts`：`RssParseError`、`parseRssFeed`（RSS 2.0 / RSS 1.0 RDF / Atom）
-  - `tests/`：3 个 spec、23 条用例、9 个 fixture
-  - `docs/tasks/phase-1a-fixtures.md`：fixture 清单、补充用例 B11–B16、把 10 个含糊点定死
-- `[REVIEW]` 已发（[#2 comment 6657197425](https://github.com/aaeviru/dsh-downloader/issues/2#issuecomment-6657197425)），B1–B16 全部 VERIFIED。**等待人类 `[DECISION]`。**
-- **Phase 1b 已实现并提交**：`388103c feat: add an aria2 JSON-RPC client with an injectable transport`。
-  - `src/aria2.ts`：`createAria2Client(config, transport?)`、`getVersion` / `addUri` / `tellStatus`、四类错误（`Aria2AuthError` / `Aria2TimeoutError` / `Aria2ProtocolError` / 基类 `Aria2Error`）
-  - `tests/aria2.spec.ts`：14 条用例，全部打 `127.0.0.1:0` 的 stub，不访问真实 NAS
-  - `[CONTRACT v2]` 挂在 #3；`[REVIEW]` 已发（[#3 comment 6657364070](https://github.com/aaeviru/dsh-downloader/issues/3#issuecomment-6657364070)），B1–B9 全部 VERIFIED。**等待人类 `[DECISION]`。**
-- **Phase 1c 已实现并提交**：`9b30a16 feat: coordinate submissions with recorded keys and in-flight protection`。
-  - `src/coordinator.ts`：`createDownloadCoordinator({ source, downloader, store })`、`refresh()` / `submit()`、单飞保护（每实例 in-flight map）、四类返回值
-  - `tests/coordinator.spec.ts`：12 条用例，纯内存假接缝，不起 socket
-  - `[CONTRACT v3]` 挂在 #4（含一处规格矛盾的裁决：`refresh()` 自动提交）；`[REVIEW]` 已发（[#4 comment 6657462793](https://github.com/aaeviru/dsh-downloader/issues/4#issuecomment-6657462793)），B1–B8 全部 VERIFIED。**等待人类 `[DECISION]`。**
-  - **真实链路验收已完成**（2026-11-05，人类授权后）：getVersion 1.36.0 → 解析 75 条 → 规则选 1 条 → 提交得到 gid `6e391940d688cfa5` → 重复提交返回 `alreadySubmitted`。证据见 [#4 comment 6658165081](https://github.com/aaeviru/dsh-downloader/issues/4#issuecomment-6658165081)。
-- **Phase 2 已实现并提交**：`a26bab1 feat: add the download service and its three model tools`。
-  - `src/service.ts`：`createDownloadService({ source, downloader, store })`，`search` / `listCandidates` / `add` / `status` / `refresh`，`UnknownCandidateError`
-  - `src/tools.ts`：`createDownloadTools(service, { clock })` → `download_search` / `download_add` / `download_status`（`defineTool`）
-  - `tests/service.spec.ts` + `tests/tools.spec.ts`：17 条用例，全内存假接缝
-  - `[CONTRACT v4]` 挂在 #5；`[REVIEW]` 已发（[#5 comment 6657791377](https://github.com/aaeviru/dsh-downloader/issues/5#issuecomment-6657791377)），B1–B9 全部 VERIFIED。**等待人类 `[DECISION]`。**
-  - 两处偏差：① Remote 命名空间与 UI 一起推迟到 Phase 4（Typert 生成的客户端类型需要 harness 侧登记）；② `download_add` 只记录 `candidateId` + `triggeredAt`，未写触发者身份（会话日志可追溯）。
-- **Phase 3 已实现并提交**：`e9bd08f feat: persist submissions and add polling and rule selection`。
-  - `src/store.ts`：`createPersistentSubmitStore(backend)`（注入式 load/save 端口，串行快照保存，`flush()` 上报失败）
-  - `src/poller.ts`：`createPoller({ intervalMs, run, timers, onError })`（单一 `setTimeout`、重入跳过、`generation` 失效陈旧回调）
-  - `src/rules.ts`：`selectForSubmission(candidates, { keywords, maxPerRound, autoSubmit })`（纯函数）
-  - `[CONTRACT v5]` 挂在 #6；`[REVIEW]` 已发（[#6 comment 6657887013](https://github.com/aaeviru/dsh-downloader/issues/6#issuecomment-6657887013)），B1–B7 全部 VERIFIED。**等待人类 `[DECISION]`。**
-  - 偏差：`ctx.storageDomain` 未接（需 `defineDomain` + `storage.open`，Desktop 侧无法离线验证），改用注入式后端；配置面随 Phase 4 的插件接线一起做。
-- **Phase 4 第 1 步（Host 接线）已完成并提交**：`9ae98ae feat: mount the plugin on a host context with a JSON submission store`。
-  - `src/store-json.ts`（原子写、`0600`）、`src/aria2.ts` 新增 `followedBy`、`src/index.ts` 可挂载（`Config` / `inject` / per-operation token / effect 注册）、`resolveStorePath`
-  - **bundle 0.51 kB → 14.65 kB**：插件真正进入产物
-  - 106 条测试、11 个源文件 100% 覆盖
-  - 进度说明：[#7 comment 6658290935](https://github.com/aaeviru/dsh-downloader/issues/7#issuecomment-6658290935)
-- **Phase 4 第 2 步（Remote 层代码）已完成并提交**：`62f48e1 feat: expose the download namespace over Typert Remote`。
-  - `src/remote.ts`：`DownloadRemote extends TypertRemoteService`，命名空间 `download`，六个 `@Remote` 方法转发给共享服务
-  - `package.json` 增加 `./typert` 与 `./remote` 导出；`vitest.config.ts` 复用 harness 的 standard-decorator 预转换插件
-  - 107 条测试、12 个源文件 100% 覆盖、bundle 20.23 kB
-- **生成 Typert 产物的阻塞点（下一步要做的事）**：`pnpm exec tsx scripts/generate-typert.ts` 能跑（39 个包），但**不包含本包**。原因：分析器按包查找 `tsconfig.host.json` / `tsconfig.client.json` 面配置（`packages/typert/generator/src/analyzer.ts:344`），而本包只有一个 `tsconfig.json`。要接通需要三步：
-  1. ✅ **已做**：本包已改成 solution 形状 —— `tsconfig.json` 只有 `files: []` + references，实际工程在 `tsconfig.host.json`；`tsc -b` 仍 exit 0，107 条测试、bundle 20.23 kB 均不变。
-  2. ❌ **试过但无效**：在 harness 的 `tsconfig.host.json` references 里加 `./packages/experimental/dsh-downloader`，以及改成指向 `.../tsconfig.host.json` 叶配置，两次重跑生成器都仍是「39 个包」，不含本包。改动已回退，harness 保持原样。
-  3. 下一步要读 `packages/typert/generator/src/analyzer.ts` 的 `discoverPackages`，弄清它到底按什么枚举包（很可能是遍历 `<root>/packages` 的**真实目录**，符号链接进来的包不在其列）。若是这个原因，可选：(a) 把包做成真实目录（放弃独立仓）；(b) 给生成器加一个显式的包清单配置；(c) 换一条不依赖 typert 生成的浏览器通道。
-- **文档以 harness 目录为准**：`docs/` 的修改要在 harness 目录里做，再用 rsync 同步回独立仓库（反过来会把旧文档带回来，踩过一次）。
-- **Phase 4 第 3 步（客户端）的已知约束**（试过一版后回退，未提交）：
-  - host 叶配置 `tsconfig.host.json` 会连 `src/client` 一起编译，客户端包解析到 harness 源码会报 `TS6059`，因此 host 叶必须 `exclude: ["src/client"]`；
-  - 客户端需要自己的叶配置 + harness `tsconfig.client.json` 的 reference，否则 `lib/types/client/**` 不会产出，`lib/client.js` 也 build 不出来；
-  - `tsdown.config.ts` 要改用 harness 的 `clientBundle` 预设（照 `packages/experimental/hello-page/tsdown.config.ts`）；
-  - 组件四态（loading / empty / list / error）要有测试，文案全部走 `locales.ts`，八个 `locale/*.json` 只放 meta；
-  - 参考实现：`packages/experimental/hello-page`（`src/client/index.ts` 的座位注册、`locale/en.json` 形状）。
-- **Phase 4 第 3–4 步未做**：客户端半边（`src/client/index.ts` + `.tsx` + 座位 + 八语言）、overlay 浏览器验收与 `plugin_manager install_bundle` 桌面安装。
-- 六个任务 issue：`#2` 1a、`#3` 1b、`#4` 1c、`#5` Phase 2、`#6` Phase 3（五者均已实现 + 已 review）、`#7` Phase 4（进行中）。
-
-## 4. 协作协议（来自 `aaeviru/brainstorming`）
-
-> **2026-11-06 决定：不再走「临时改一改」的捷径。** 所有改动先在本仓库开 issue，按 `[CONTRACT]` → `[DECISION]` → `[IMPLEMENTATION]`（Codex）→ 验收方独立重跑门禁 → `[REVIEW]`（逐点 VERIFIED + 证据）→ `[DECISION]` 走完。
->
-> 理由是实测的：三次产物漂移（`.gitignore` 吞 `lib/`、typert 未重生成、构建未先编译）全部发生在「直接改代码、跑通 tsc+单测就提交」的路上，且单测一次都没抓到。issue 模式强制把「构建产物与源码一致」「wire schema 同步」这类检查写进验收清单。
-
-
-- 评论首行署名：`DeepSeek:`（plan/review 边界）、`Codex:`（worker 边界）。
-- 交接链：`[CONTRACT vN]`（PROPOSED）→ 人类 `[DECISION] APPROVE CONTRACT vN` + 固定链接 → code-agent 实现并回 `[IMPLEMENTATION]`（commit SHA + 原始命令输出 + known_gaps）→ 独立边界重跑门禁并回 `[REVIEW]`（逐行为点 `VERIFIED / NOT_VERIFIED` + 证据）→ 人类 `[DECISION]`。
-- Worker 自述不算证据；Build/lint/typecheck 通过只证明静态条件；单元测试不证明集成行为。
-- 失败分类：`CODE_FAILURE` / `INFRA_FAILURE` / `BASELINE_FAILURE` / `SPEC_AMBIGUOUS` / `POLICY`。修复上限 2 轮后熔断。
-- 默认单 Agent，只有实测收益才增加角色。
-- **任务书用门禁报错原文**：一旦精确到「文件 + 行 + 报错原文 + 修法」，执行质量很高；模糊描述会在门禁上反复翻车（见 `aaeviru/dsh-plugin-docs` 的 08）。
-
-## 5. 环境事实
-
-- aria2：`10.0.0.7:8082`（RFC1918 内网），从 WSL **TCP 可达**；`aria2.getVersion` 返回 `{"error":{"code":1,"message":"Unauthorized"}}` → 服务在跑，缺 token。
-- token 来源：`ARIA2_TOKEN` 环境变量，或 `ctx.credentials`（存储优先 → env → `.env`，文件为 `~/.dsh/.credentials.yaml`）。**不要把 token 写进代码、日志、issue 或仓库。**
-- 示例 RSS：`https://sukebei.nyaa.si/?page=rss&q=FC2-PPV&c=0_0&f=0`。一次真实抓取的 75 条结果在 `~/.dsh/attachments/` 内（B14 证据来自全量；入库 fixture 只取 6 条）。
-- **本机 node 的 `fetch` 连不上外网**（连接超时），`curl` 可以（HTTP 200）。要抓外部 feed 时先 curl 落盘再解析。
-- aria2 token 放在 `~/projects/dsh-downloader/.env`（已 gitignore，0600）；`ARIA2_TOKEN` 环境变量与 `~/.dsh/.credentials.yaml` 里都没有它。
-
-## 6. 验收命令（执行者自检，验收方必须重跑）
+在干净 worktree 中执行：
 
 ```sh
 ./scripts/build-bundle.sh
 ./node_modules/.bin/vitest run --coverage
 PATH="$PWD/node_modules/.bin:$PATH" ./node_modules/.bin/oxlint \
-  -c /home/aaevi/projects/project/deepseek-harness/.oxlintrc.json \
+  -c "${DSH_HARNESS_DIR:-${DSH_CHECKOUT:-/home/aaevi/projects/project/deepseek-harness}}/.oxlintrc.json" \
   --tsconfig ./tsconfig.host.json src
 ./scripts/pack.sh
 ./scripts/verify-install.sh
 ```
 
-门禁事实：测试 glob 是 `packages/*/*/tests/**/*.spec.{ts,tsx}`（符号链接目录会被扫到）；覆盖率按文件 100%（`packages/*/*/src/**`）；lint 是 **oxlint**（`pnpm exec oxlint -c .oxlintrc.json`），仓库没有 prettier/eslint 配置。
+`./scripts/build-bundle.sh` 按顺序完成：
 
-已知限制：**Codex worker 在其沙箱内跑不了上面第一条**（harness 检出只读，Vite 写 `node_modules/.vite-temp` 报 EROFS）。它用仓库内等价命令自检并如实标注，权威结果由验收方重跑 —— 这是既定流程，不是缺陷。
+1. 将只读 `deepseek-harness` 依赖软链进本仓 `node_modules/`，并将 `fast-xml-validator@1.4.2` 一次安装到已忽略的 `node_modules/.standalone-deps`；
+2. 运行本仓 `scripts/generate-typert.ts` 生成 `lib/typert.*`；
+3. 执行 `tsc -b .` 与 `tsdown`（含 `typert.host.js` 自包含 companion）；
+4. 同步产物至 `bundle/` 并审计 `bundle/lib/index.js`（仅允许 `@deepseek-ai/cordis` 与 `node:*`）与 `bundle/lib/typert.host.js`（零外部依赖）。
 
-**Codex 的沙箱还禁止本地监听**：任何 `server.listen(127.0.0.1)` 都会 `EPERM`。所以凡是用 `node:http` 起 stub 的测试（如 `tests/aria2.spec.ts`），执行方一条都跑不了，覆盖率也无法自测；这类测试只能由验收方跑。派活时别指望它自证。
+构建产物核对要点：改动源码或 `@Remote` 签名后，必须重新跑 `./scripts/build-bundle.sh`，并用 `git status --short bundle` 确认 `bundle/lib/**` 已同步且未被 `.gitignore` 吞掉。
 
-## 7. 下一步
+## 3. 环境事实与沙箱限制
 
-1. 人类在 #2 / #3 / #4 / #5 / #6 对各 `[REVIEW]` 回 `[DECISION]`。
-2. 真实链路验收（1c）：需要人类明确同意后，用 `10.0.0.7:8082` + 示例 RSS 手动提交一条，**默认不自动提交**。
-3. Phase 4（#7）：UI + Remote 接线 + `src/index.ts` 插件注册 + storageDomain/JSON store 落地 + `static Config`。
+- **aria2**：`10.0.0.7:8082`（RFC1918 内网），WSL 下 TCP 可达；未带 token 时 `aria2.getVersion` 返回 `Unauthorized`。
+- **token 来源**：`ARIA2_TOKEN` 环境变量或 `ctx.credentials`（`~/.dsh/.credentials.yaml`）；本地开发 token 保存在 `project/dsh-downloader/.env`（已 gitignore，`0600`）。严禁将 token 写入代码、日志、issue 或仓库。
+- **沙箱限制**：受限沙箱若禁止本地端口监听（`server.listen(127.0.0.1)` 报 `EPERM`），`tests/aria2.spec.ts` 需在允许本地回环监听的环境下复跑。
+- **首启弹窗**：DSH Web 浏览器验证遇到 "Preview Notice" 遮罩时，不能只依赖 `Escape`，需先点击 `Continue` 按钮。
 
-## 8. 明确未验证的 / 已知缺口
+## 4. 安装布局（两个必须规避的陷阱）
 
-- **`tests/` 不在类型检查范围内**：`tsconfig.json` 的 `include` 只有 `src`，测试里的类型错误（如 `sourceUrl: null`、残缺的 `ctx as Context` 桩）不会被 `tsc -b` 发现。要修得连测试夹具一起重构。
-- **`ctx.baseDir` 不存在**：Cordis 只有 `baseUrl`；插件数据目录一律走 `DSH_HOME`（默认 `~/.dsh`），已由 `resolveStorePath` 统一。
-
-- **bundle 产物仍是 0.51 kB**：`src/candidate.ts` 与 `src/rss.ts` 未从 `src/index.ts` 导出，Phase 1a 是源码级交付；插件接线在后续阶段。别把「bundle 通过」当成新代码已进产物。
-- **`status(gid)` 只反映「包装任务」**：提交 `.torrent` URL 时 aria2 的 `follow-torrent` 会派生新 gid（`followedBy`），真下载在派生 gid 上。Phase 4 需要跟随 `followedBy`，否则界面会显示「已完成」而实际仍在下载。
-- 真实 aria2 提交（需 token + 人类同意，避免向 NAS 塞测试任务）。
-- Desktop 安装形态（`plugin_manager install_bundle`）。
-- `--patch + dev:web` 的端到端加载：需要起第二个服务，未执行。
-
-## 9. 相关仓库
-
-- [dsh-plugin-docs](https://github.com/aaeviru/dsh-plugin-docs) — 包骨架、门禁顺序、Codex 协作流程的踩坑记录（08 协作流程、10 坑位速查必读）。
-- [hello-nodejs](https://github.com/aaeviru/hello-nodejs) — 已验证的 hello-page 骨架参照。
-- [brainstorming](https://github.com/aaeviru/brainstorming) — 协作协议与实证案例。
-
-## 10. 按包名加载插件的三个前提（2026-11-05 实测）
-
-用 `dsh web --patch <overlay>` 按**包名**插入实验插件时，三件事缺一不可，顺序如下：
-
-1. **`tsconfig.base.json` 的 `paths` 必须有本包别名**。插件加载器经 tsx 用这份映射解析包名。包名与目录名不一致时生成器会明确拒绝（见 `dsh-plugin-docs` 01 篇坑 #9），必须手写三条：`@deepseek-ai/dsh-experimental-downloader`、`.../types`、`.../client`。
-2. **改包名后必须重跑 `generate-typert`**。否则 `lib/typert.host.js` 里仍是旧包名，加载时报 `TYPERT manifest names package "dsh-downloader" — the manifest must be owned by the package that exports it`。
-3. **起服务要 `cd` 到 harness 根目录**（tsx 才会应用 paths），且 `DSH_HOME` 指向可写目录。
-
-实测结果：overlay 按包名插入后无告警，boot payload 含 `{"id":"@deepseek-ai/dsh-experimental-downloader","url":"plugins/??@deepseek-ai/dsh-experimental-downloader/client.js&rev=da3ae259b67c"}`，模块路由 200、24 KB。
-
-第三层（Playwright 真浏览器点测）仍未做。
-
-## 11. 浏览器验收结果（2026-11-05）
-
-第三层（Playwright 真浏览器）已通过：
-
-```json
-{"masks":0,"sidebarEntryFound":true,"headings":["Downloader"],
- "emptyState":true,"description":true,"errors":[]}
-```
-
-即：客户端 bundle 被加载 → 侧栏出现 `aria-label="Downloader"` 的图标 → 点击后面板渲染出标题与描述 → `ctx.remote.download.list()` 真实走通（host 侧暂无 RSS source，故显示空态）→ 无 page error。
-
-**首启弹窗不是 Escape 能关的**：它是 "Preview Notice"，必须点 `Continue` 按钮。文档 09 写的「两个弹窗都能用 Escape 关掉」对我们这个版本不成立；稳健写法是循环：有遮罩时优先点 `Continue|Got it|Close`，没有再按 Escape。
-
-## 12. 桌面安装验收（2026-11-05，通过）
-
-在 Windows 桌面版（0.2.x）上 `plugin_manager install_bundle` 安装 `F:\codex-work\dsh-downloader\bundle`：
-
-```json
-{"application": "applied", "warnings": []}
-```
-
-- 安装形态：`link:F:/codex-work/dsh-downloader/bundle`（符号链接）
-- `Config.listConfigs` 能查到 entry，`status: "schema"`，四个字段与默认值全部正确
-- 两个座位都在且 `active`：`sidebar.panellist` 有 `downloader(40)`，`main` 有 `downloader`
-- 原有工具未被破坏；新增的正好 `download_search` / `download_add` / `download_status`
-- 功能实测：`download_search { keyword: "test" }` → `Found 0 candidates.`（host 服务真实被调用；空结果对应「RSS source 尚未接线」这一已知缺口）
-
-**两个后续事项**：
-1. `version: "0.0.0"` 不影响 profile 安装，但会让 `verify-npm-install-layout` 之类的仓库门禁失败，进正式流程前要改成真实版本号。
-2. 提交构建产物后必须核对 `git ls-files bundle | wc -l` 与实际文件数（曾因 `.gitignore` 的 `lib/` 未锚定根目录，`bundle/lib/**` 被整体忽略）。
-
-## 13. RSS source 已接线（2026-11-05）
-
-`src/source.ts`：`createRssSource({ feedUrl, timeoutMs, transport? })` → 取 feed、`parseRssFeed`、`dedupeCandidates`。Config 新增 `feedUrl`（默认 sukebei 示例 feed）。`src/remote.ts` 已把它接进 `DownloadService`。
-
-- 测试：116 条全绿；`src/source.ts` 覆盖率 100%（含默认 `fetch` 传输、非 2xx、非 XML、超时四个分支）。
-- bundle 已重建并入库（98 个文件）。
-- **已知环境限制**：本机 node 的 `fetch` 连不上外网，所以本地跑真实 feed 会失败；桌面版/正常网络下应可用。若抓取失败，界面会进入 error 态（`Unable to load downloads.`）。
-
-## 14. 产物与源码漂移（三次，同根因）
-
-| # | 表现 | 根因 |
-|---|---|---|
-| 1 | 仓库里没有 `lib/` | `.gitignore` 的 `lib/` 未锚定，把 `bundle/lib/**` 一起吞了 |
-| 2 | 改 `@Remote` 签名后面板报错 | 没重跑 `generate-typert`，wire schema 还是旧的 |
-| 3 | 改完默认 feed URL，产物里仍是旧值（HTTP 400） | `bundle` 脚本只跑 `generate-typert + tsdown`，**没先跑 `tsc -b`**；tsdown 打包的是 `lib/types/`（tsc 产物），源码改了但没重新编译 |
-
-**已修**：`package.json` 的 bundle 脚本改成
-
-```json
-"bundle": "tsc -b . && tsx ../../../scripts/generate-typert.ts && tsdown"
-```
-
-顺序必须是 **编译 → 生成 typert → 打包**。任何一步漏掉，产物都会和源码不一致，而且 `tsc -b` 通过、单元测试全绿都发现不了。
-
-**每次发布前的最小核对**（在仓库里跑）：
+1. **严禁使用 `link:` 目录安装**：执行 `dsh plugin add ./bundle` 会写入 `link:` 依赖，包管理器不会解析依赖，导致桌面端组合挂载失败（`desktop welcome: Web RPC failed`）。安装到 Windows Desktop 前，先启动一次 DSH Desktop 初始化 `desktop` profile 并完全退出，再用 Desktop 自带的 `dsh.cmd`（或 `plugin_manager install_bundle`）传入 `./scripts/pack.sh` 产出的 `.tgz` **绝对路径**：
 
 ```sh
-grep -o "page=rss[^'\"]*" bundle/lib/index.js | head -1
-grep -o "page=rss[^']*" /home/aaevi/projects/deepseek-harness/packages/experimental/dsh-downloader/src/remote.ts | head -1
+./scripts/pack.sh
+# Windows Desktop 示例（使用 Desktop 自带 resources\runtime\cli\bin\dsh.cmd 并传 .tgz 绝对路径）：
+# & '<DSH Desktop 安装目录>\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'F:\path\to\dist\deepseek-ai-dsh-experimental-downloader-0.6.0.tgz'
 ```
 
-两行必须一致。更彻底的做法是构建后用 `git diff --exit-code bundle/lib` 检查产物是否就是刚构建的那份。
+2. **严禁把宿主包写进 `bundle/package.json` 的 `dependencies`**：引入 `dsh-tools` / `dsh-agent` 等宿主包会在 profile 装进第二套宿主服务图（`deployment:persona-prefix is already registered`）。宿主提供的 `@deepseek-ai/cordis` 放在 `peerDependencies`，其余运行期依赖通过 `tsdown` 内联进 `bundle/lib/`。
 
-## 15. 安装布局（两个陷阱）
+`./scripts/verify-install.sh` 回归守卫上述约束：拒绝 `link:` 安装、拒绝宿主包进入 `dependencies`、拒绝 profile 引入额外 `@deepseek-ai/*`，并在隔离 profile 中导入插件输出 `IMPORT_OK`。
 
-**陷阱一：`link:` 安装不解析依赖。** 把 bundle 目录作为安装目标，profile 会记录 `link:` 依赖；包管理器不会为它安装依赖，插件 `import` 失败，profile 组合挂载不完整，桌面表现为 `desktop welcome: Web RPC failed`（`settings/describe` 拿不到设置服务）。
+## 5. 相关仓库
 
-**陷阱二：手工补全宿主依赖会污染宿主。** 为消掉一次 `ERR_MODULE_NOT_FOUND`，把 `dsh-tools` 的 peer 链（`dsh-agent`、`dsh-llm`、`dsh-session`、`dsh-system-prompt` 等）写进插件 `dependencies`，profile 会装进第二套宿主服务图，出现 `deployment:persona-prefix is already registered`，新建会话失败。
-
-**正确布局**（对齐已验证可用的外部插件 `dshmarket`）：
-
-- `dependencies` 为空或只放叶子库；
-- 宿主提供的包一律 `peerDependencies`，本项目只有 `@deepseek-ai/cordis`；
-- 其余依赖（`dsh-tools`、`dsh-typert-protocol`、`dsh-credentials`、`schemastery`、`zod`、`fast-xml-*`）由 `tsdown` 的 `deps.alwaysBundle` 内联进 `lib/`；
-- 安装用打包产物：`./scripts/pack.sh` → `dsh plugin --profile desktop add dist/*.tgz`。
-
-**回归** `./scripts/verify-install.sh`：拒绝 `link:` 安装、拒绝宿主包出现在 `dependencies`、拒绝安装过程往 profile 引入新的 `@deepseek-ai/*`，并在隔离 profile 中导入插件，必须输出 `IMPORT_OK`。
+- [dsh-media-library](https://github.com/aaeviru/dsh-media-library) — 独立构建、打包与冷安装验证参考插件。
+- [dsh-plugin-docs](https://github.com/aaeviru/dsh-plugin-docs) — DSH 插件骨架、门禁、打包与踩坑记录。
+- [brainstorming](https://github.com/aaeviru/brainstorming) — Agent 协作协议与实证案例。
