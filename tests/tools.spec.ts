@@ -30,6 +30,11 @@ function setup() {
     submissions: vi.fn(() => []),
     resubmit: vi.fn<DownloadService['resubmit']>(),
     refresh: vi.fn<DownloadService['refresh']>(),
+    preferences: vi.fn<DownloadService['preferences']>(),
+    recordSearch: vi.fn<DownloadService['recordSearch']>(),
+    toggleFavorite: vi.fn<DownloadService['toggleFavorite']>(),
+    deleteSearch: vi.fn<DownloadService['deleteSearch']>(),
+    clearHistory: vi.fn<DownloadService['clearHistory']>(),
   } satisfies DownloadService
   const tools = createDownloadTools(service, { clock: () => new Date(triggeredAt) })
   function tool(name: string) {

@@ -131,14 +131,14 @@ GitHub Actions 不应复制一套不同命令；workflow 只准备环境并调�
 
 ### 4.2 当前仓库事实
 
-截至 `main@a048b65`（Issue #11 B1 落地后）：
+截至 Issue #29 落地后：
 
-- 仓库已具备独立构建与安装验收脚本：`scripts/build-bundle.sh`、`scripts/generate-typert.ts`、`scripts/pack.sh` 与 `scripts/verify-install.sh`，不再依赖修改 `deepseek-harness` workspace 或 `../../../scripts/generate-typert.ts`；
-- `package.json` 已提供 `bundle`、`pack:tgz`、`test`、`test:coverage` 与 `watch` script；
-- 仓库尚不存在统一的 `scripts/verify.sh` 一键入口，也尚不存在 `.github/workflows/`；
-- `docs/HANDOFF.md` 记录了独立构建、单测覆盖率、oxlint、打包与隔离 profile 冷安装的执行顺序及已知沙箱限制。
+- 仓库已具备统一验证入口 `scripts/verify.sh`（支持 `--skip-web` 与 `--strict-clean`），按固定顺序串起 `git diff --check`、`scripts/build-bundle.sh` 与 bundle 运行期文件核对、`tsc -p tsconfig.test.json --noEmit`、`vitest run --coverage`、`oxlint`、版本对齐且非破坏式的 `scripts/pack.sh`、`scripts/verify-install.sh` 以及轻量 DSH Web 冷安装与 Playwright 冒烟脚本 `scripts/verify-web.sh`；
+- `package.json` 已提供 `verify`、`typecheck:test`、`bundle`、`pack:tgz`、`test`、`test:coverage` 与 `watch` script；
+- 仓库尚不存在 `.github/workflows/`，CI 接入时直接调用 `./scripts/verify.sh --strict-clean` 即可与本地门禁保持一致；
+- `docs/HANDOFF.md` 记录了统一入口、分步细节、安装布局约束及已知沙箱限制。
 
-因此，本节的统一 `./scripts/verify.sh` 与 CI 仍为目标契约，落地时需通过独立 Issue Contract 完成并实测验证，不得为制造绿灯跳过测试或 bundle 核对。
+后续若新增或调整门禁检查，必须先更新 `./scripts/verify.sh`，不得为制造绿灯跳过测试或 bundle 核对。
 
 初期建议只暴露一个稳定的 CI job 名 `verify`。不要给整个 required workflow 使用 `paths` 过滤，否则被过滤而未运行的必需检查可能保持 Pending。需要按文件类型减少工作量时，在实际启动的 job 内选择检查，但仍要产生明确的门禁结论。
 

@@ -22,7 +22,7 @@ it('supplies mount defaults and validates timeout', () => {
   expect(config).toMatchObject({ tokenRef: 'ARIA2_TOKEN', timeoutMs: 15000, storePath: 'downloader/submissions.json', feedUrl: 'https://sukebei.nyaa.si/?page=rss&q=FC2-PPV&c=0_0&f=2' })
   expect(() => Config({ timeoutMs: 0 })).toThrow()
   for (const input of [{ endpoint: 'ftp://host' }, { endpoint: 'http://user:secret@host/' }, { qualityFilter: '3' }, { category: '9_9' }]) {
-    expect(() => Config(input)).toThrow()
+    expect(() => Config(input as Parameters<typeof Config>[0])).toThrow()
   }
 })
 
