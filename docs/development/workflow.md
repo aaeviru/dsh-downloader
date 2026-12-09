@@ -129,17 +129,16 @@ GitHub Actions 不应复制一套不同命令；workflow 只准备环境并调�
 
 若生成的 bundle 入库，验证必须重新生成并检查工作树没有未提交差异，同时核对 Git 实际跟踪的运行期文件；只看到构建命令退出 0 不足以证明 bundle 与源码一致。`dsh.bundle`/patch、`cordis.patch.yml`、Typert schema、Host/Client 入口及 locale 等分发文件按当时实际包结构检查。
 
-### 4.2 当前仓库事实（建立 v1.0 时）
+### 4.2 当前仓库事实
 
-截至 `main@1cb3fbc`：
+截至 `main@a048b65`（Issue #11 B1 落地后）：
 
-- 仓库不存在 `scripts/verify.sh`；
-- 仓库不存在 `.github/workflows/`；
-- `package.json` 只定义 `bundle` 和 `watch`，没有 `test`、`typecheck` 或 `verify` script；
-- `bundle` 命令依赖 DSH harness 中的 workspace 包和 `../../../scripts/generate-typert.ts`；
-- `docs/HANDOFF.md` 记录了 harness 环境中的测试、类型、构建、lint、覆盖率和 Desktop 验收命令，但其中包含环境专用路径与限制。
+- 仓库已具备独立构建与安装验收脚本：`scripts/build-bundle.sh`、`scripts/generate-typert.ts`、`scripts/pack.sh` 与 `scripts/verify-install.sh`，不再依赖修改 `deepseek-harness` workspace 或 `../../../scripts/generate-typert.ts`；
+- `package.json` 已提供 `bundle`、`pack:tgz`、`test`、`test:coverage` 与 `watch` script；
+- 仓库尚不存在统一的 `scripts/verify.sh` 一键入口，也尚不存在 `.github/workflows/`；
+- `docs/HANDOFF.md` 记录了独立构建、单测覆盖率、oxlint、打包与隔离 profile 冷安装的执行顺序及已知沙箱限制。
 
-因此，本节是必须另行实现并验证的目标约束，不代表 CI 或统一脚本已经存在。实现它必须使用独立 Issue Contract，先解决 runner 上的 DSH workspace/Typert 依赖和可移植路径，再把真实成功运行的 job 设为必需检查。不得直接把 HANDOFF 的个人路径复制进 CI，也不得为制造绿灯跳过测试或 bundle 核对。
+因此，本节的统一 `./scripts/verify.sh` 与 CI 仍为目标契约，落地时需通过独立 Issue Contract 完成并实测验证，不得为制造绿灯跳过测试或 bundle 核对。
 
 初期建议只暴露一个稳定的 CI job 名 `verify`。不要给整个 required workflow 使用 `paths` 过滤，否则被过滤而未运行的必需检查可能保持 Pending。需要按文件类型减少工作量时，在实际启动的 job 内选择检查，但仍要产生明确的门禁结论。
 
@@ -160,7 +159,7 @@ GitHub Actions 不应复制一套不同命令；workflow 只准备环境并调�
 
 跳过 Critic 时，PR 必须说明为什么属于低风险文档；这不等于允许自动合入。
 
-## 7. Agent 工作边界与并行工作
+## 6. Agent 工作边界与并行工作
 
 | 角色 | 职责 | 不得做的事 |
 | --- | --- | --- |
@@ -171,7 +170,7 @@ GitHub Actions 不应复制一套不同命令；workflow 只准备环境并调�
 
 Agent 使用的 GitHub 凭据如果拥有完整仓库权限，文字规则本身不能形成真正的权限隔离。后续需要更强保证时，应使用独立身份、最小权限凭据或将 Critic 结果发布为绑定最新 SHA 的 GitHub Check。
 
-### 7.1 Worktree 规则
+### 6.1 Worktree 规则
 
 并行任务使用独立 Git Worktree，而不是让多个 Worker 共享同一个检出：
 

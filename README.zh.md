@@ -49,11 +49,12 @@ kind: "package-reference"
 <a id="install-into-a-profile"></a>
 ## 安装到 profile
 
-本包以 DSH bundle 形式安装，只支持 DSH `0.2.2-rc.1`；`engines.dsh` 会拒绝其他版本。从内置模板建一个 Web profile，安装 bundle 目录或其打包出的 tarball，然后启动：
+本包以 DSH bundle 形式安装，`engines.dsh` 兼容范围为 `>=0.2.2-rc.1 <0.2.3`（已在 DSH `0.2.2-rc.5` 上验证）。先打包出 `.tgz`（不要直接 `link:` 安装 `./bundle` 目录），再从内置模板创建 Web profile、安装 tarball 并启动：
 
 ```sh
+./scripts/pack.sh
 dsh --profile demo --from-default-profile web
-dsh plugin --profile demo add ./bundle
+dsh plugin --profile demo add ./dist/deepseek-ai-dsh-experimental-downloader-0.6.0.tgz
 dsh --profile demo
 ```
 
@@ -104,8 +105,8 @@ RSS 的字节数优先取 `nyaa:size`；没有时用 torrent enclosure 里纯数
 <a id="further-exploration"></a>
 ## 进一步探索
 
-- [`docs/HANDOFF.md`](docs/HANDOFF.md) —— 仓库接线、门禁命令与协作协议。
-- [`@deepseek-ai/dsh-typert-protocol`](../../typert/protocol/README.zh.md) —— Remote 服务基类及其结果类型。
+- [`docs/HANDOFF.md`](docs/HANDOFF.md) —— 独立构建接线、门禁命令与安装布局约束。
+- [`docs/development/workflow.md`](docs/development/workflow.md) —— Issue Contract、审查门禁与 worktree 规范（`@deepseek-ai/dsh-typert-protocol` 源码文档位于只读 `deepseek-harness` 检出的 `packages/typert/protocol/`）。
 
 -----
 

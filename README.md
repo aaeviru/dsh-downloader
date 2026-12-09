@@ -49,11 +49,12 @@ The panel is optional: it consumes the `download` namespace, occupies the `sideb
 <a id="install-into-a-profile"></a>
 ## Install into a profile
 
-The package installs as a DSH bundle for DSH `0.2.2-rc.1`; its `engines.dsh` range refuses other versions. Create a Web profile from the shipped template, install the bundle directory or its packed tarball, and boot it:
+The package installs as a DSH bundle with `engines.dsh: ">=0.2.2-rc.1 <0.2.3"` (verified on DSH `0.2.2-rc.5`). Pack a `.tgz` archive (do not install `./bundle` via `link:`), create a Web profile from the shipped template, install the packed tarball, and boot it:
 
 ```sh
+./scripts/pack.sh
 dsh --profile demo --from-default-profile web
-dsh plugin --profile demo add ./bundle
+dsh plugin --profile demo add ./dist/deepseek-ai-dsh-experimental-downloader-0.6.0.tgz
 dsh --profile demo
 ```
 
@@ -104,8 +105,8 @@ RSS sizes use `nyaa:size` when present; otherwise a torrent enclosure's digits-o
 <a id="further-exploration"></a>
 ## Further Exploration
 
-- [`docs/HANDOFF.md`](docs/HANDOFF.md) — repository wiring, gate commands, and the collaboration protocol.
-- [`@deepseek-ai/dsh-typert-protocol`](../../typert/protocol/README.md) — the Remote service base and its result types.
+- [`docs/HANDOFF.md`](docs/HANDOFF.md) — standalone build wiring, gate commands, and install layout rules.
+- [`docs/development/workflow.md`](docs/development/workflow.md) — issue contract, review gate, and worktree workflow (`@deepseek-ai/dsh-typert-protocol` source docs live in the read-only `deepseek-harness` checkout under `packages/typert/protocol/`).
 
 -----
 
