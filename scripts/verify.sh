@@ -3,7 +3,7 @@
 # Usage:
 #   ./scripts/verify.sh                 # Run all 8 stages (including DSH Web Playwright smoke)
 #   ./scripts/verify.sh --skip-web      # Run stages 1-7 and skip DSH Web Playwright smoke
-#   ./scripts/verify.sh --strict-clean  # Also fail if rebuilding leaves uncommitted bundle/ diffs
+#   ./scripts/verify.sh --allow-dirty-bundle  # Skip clean git status check on bundle/ during local edits
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,11 +11,12 @@ REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
 SKIP_WEB=0
-STRICT_CLEAN=0
+ALLOW_DIRTY_BUNDLE=0
 for arg in "$@"; do
   case "$arg" in
     --skip-web) SKIP_WEB=1 ;;
-    --strict-clean) STRICT_CLEAN=1 ;;
+    --allow-dirty-bundle) ALLOW_DIRTY_BUNDLE=1 ;;
+    --strict-clean) ALLOW_DIRTY_BUNDLE=0 ;;
     -h|--help)
       sed -n '2,6p' "$0"
       exit 0
@@ -64,11 +65,15 @@ for required in \
     echo "verify: missing required runtime artifact $required" >&2
     exit 1
   fi
+  if ! git -C "$REPO_ROOT" ls-files --error-unmatch "$required" >/dev/null 2>&1; then
+    echo "verify: required runtime artifact is not tracked by git: $required" >&2
+    exit 1
+  fi
 done
-if [[ "$STRICT_CLEAN" -eq 1 ]]; then
+if [[ "$ALLOW_DIRTY_BUNDLE" -eq 0 ]]; then
   BUNDLE_STATUS="$(git -C "$REPO_ROOT" status --porcelain bundle/)"
   if [[ -n "$BUNDLE_STATUS" ]]; then
-    echo "verify: bundle/ is out of sync with built output (--strict-clean):" >&2
+    echo "verify: bundle/ has uncommitted or untracked changes after rebuild (commit synced bundle/ or pass --allow-dirty-bundle):" >&2
     echo "$BUNDLE_STATUS" >&2
     exit 1
   fi

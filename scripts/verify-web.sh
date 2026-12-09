@@ -51,7 +51,12 @@ export DSH_HOME="$WORK/home"
 export XDG_DATA_HOME="$WORK/data"
 export XDG_CACHE_HOME="$WORK/cache"
 export NPM_CONFIG_CACHE="$WORK/npm-cache"
-export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HARNESS_DIR/node_modules/.cache/ms-playwright}"
+if [[ -z "${PLAYWRIGHT_BROWSERS_PATH:-}" ]]; then
+  HARNESS_PW_CACHE="$HARNESS_DIR/node_modules/.cache/ms-playwright"
+  if [[ -d "$HARNESS_PW_CACHE" ]] && compgen -G "$HARNESS_PW_CACHE/chromium*" >/dev/null; then
+    export PLAYWRIGHT_BROWSERS_PATH="$HARNESS_PW_CACHE"
+  fi
+fi
 export PATH="$HARNESS_DIR/node_modules/.bin:$PATH"
 
 cd "$HARNESS_DIR"
@@ -92,7 +97,7 @@ if [[ -z "$TOKEN_URL" ]]; then
 fi
 
 curl -sL -c "$WORK/cj" -b "$WORK/cj" -o "$WORK/boot.html" "$TOKEN_URL"
-REV="$(grep -oE 'dsh-experimental-downloader/client\.js&rev=[0-9a-f]+' "$WORK/boot.html" | head -n 1 | cut -d= -f2)"
+REV="$({ grep -oE 'dsh-experimental-downloader/client\.js&rev=[0-9a-f]+' "$WORK/boot.html" || true; } | head -n 1 | cut -d= -f2)"
 if [[ -z "$REV" ]]; then
   echo "verify-web: @deepseek-ai/dsh-experimental-downloader missing from boot.html" >&2
   exit 1
