@@ -20,17 +20,26 @@ git -c credential.helper='!gh auth git-credential' push
 
 前提：只读 `deepseek-harness` 检出已执行过 `pnpm install --frozen-lockfile && pnpm run build:artifacts`。
 
-在干净 worktree 中执行：
+在干净 worktree 中执行统一验证入口：
 
 ```sh
-./scripts/build-bundle.sh
-./node_modules/.bin/vitest run --coverage
-PATH="$PWD/node_modules/.bin:$PATH" ./node_modules/.bin/oxlint \
-  -c "${DSH_HARNESS_DIR:-${DSH_CHECKOUT:-/home/aaevi/projects/project/deepseek-harness}}/.oxlintrc.json" \
-  --tsconfig ./tsconfig.host.json src
-./scripts/pack.sh
-./scripts/verify-install.sh
+./scripts/verify.sh
+# 若无 Playwright/Chromium 环境可跳过第 8 步 Web 冒烟：
+./scripts/verify.sh --skip-web
+# CI/发布前强制校验 bundle/ 与源码完全无未提交差异：
+./scripts/verify.sh --strict-clean
 ```
+
+`./scripts/verify.sh` 按固定顺序依次执行 8 项检查（默认 `DSH_VERIFY_PORT=3299`）：
+
+1. `git diff --check`；
+2. `./scripts/build-bundle.sh` 并核对 `bundle/` 必需运行期文件完整（`--strict-clean` 下同时要求 `bundle/` 无未提交差异）；
+3. `./node_modules/.bin/tsc -p tsconfig.test.json --noEmit`（覆盖 `src/` 与 `tests/`）；
+4. `./node_modules/.bin/vitest run --coverage`（单文件 100% 覆盖率门禁）；
+5. `oxlint`（读取只读 `$DSH_HARNESS_DIR/.oxlintrc.json`，`--tsconfig ./tsconfig.host.json src`）；
+6. `./scripts/pack.sh ./dist`（校验根/bundle 版本一致，离线打包且不删除目标目录已有 `.tgz`）；
+7. `./scripts/verify-install.sh`（隔离 profile 冷安装与 ESM 导入回归守卫）；
+8. `./scripts/verify-web.sh`（隔离 `web` profile 冷安装、`dsh web` 启动、`/plugins/??...` 200 与 Playwright 面板/设置页冒烟）。
 
 `./scripts/build-bundle.sh` 按顺序完成：
 

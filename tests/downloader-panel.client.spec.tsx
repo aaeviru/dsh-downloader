@@ -160,7 +160,9 @@ it('B6 refreshed rows submit only the clicked candidate and retain persisted ded
   recordSearch: async () => ({ ok: true, value: { history: [], favorites: [] } }),
   toggleFavorite: async () => ({ ok: true, value: { history: [], favorites: [] } }),
   deleteSearch: async () => ({ ok: true, value: { history: [], favorites: [] } }),
-  clearHistory: async () => ({ ok: true, value: { history: [], favorites: [] } }),
+    clearHistory: async () => ({ ok: true, value: { history: [], favorites: [] } }),
+    settingsInfo: vi.fn(),
+    testConnection: vi.fn(),
 
     submissions: async () => ({ ok: true, value: service.submissions() }),
     resubmit: async id => ({ ok: true, value: await service.resubmit(id) }),
@@ -306,11 +308,11 @@ it('C1/C4/C5/C6/C8 opens groups, fills only, favorites/unfavorites, deletes and 
   open()
   expect(screen.getByRole('region', { name: 'favorites' })).toBeTruthy()
   expect(screen.getByRole('region', { name: 'recent' })).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Saved', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: /^Saved$/ }))
   expect(screen.getByRole('textbox').getAttribute('value')).toBe('Saved')
-  fireEvent.click(screen.getByRole('button', { name: 'unfavorite', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: /^unfavorite$/ }))
   await waitFor(() => expect(store.value.favorites).toEqual([]))
-  fireEvent.click(screen.getByRole('button', { name: 'favorite', exact: true }))
+  fireEvent.click(screen.getByRole('button', { name: /^favorite$/ }))
   await waitFor(() => expect(store.value.favorites).toEqual(['Saved']))
   open()
   fireEvent.click(screen.getByRole('button', { name: 'deleteSearch Recent' }))

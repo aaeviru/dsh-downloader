@@ -102,7 +102,7 @@ it('reads live settings and probes staged endpoints without mutating config or s
   const config = { ...DownloadRemote.Config({ feedUrl: 'https://sukebei.nyaa.si/?f=1&c=2_1' }),
     endpoint: { get: () => endpoint }, qualityFilter: { get: () => qualityFilter }, category: { get: () => '2_1' as const },
   }
-  const remote = new DownloadRemote(ctx as Context, config)
+  const remote = new DownloadRemote(ctx as unknown as Context, config)
   await Promise.all(effects)
   const deps = vi.mocked(createDownloadService).mock.calls.at(-1)![0]
   expect(await remote.settingsInfo()).toMatchObject({ source: { kind: 'sukebei', categories: expect.any(Array) },

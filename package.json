@@ -35,6 +35,8 @@
     "pack:tgz": "bash ./scripts/pack.sh",
     "test": "./node_modules/.bin/vitest run",
     "test:coverage": "./node_modules/.bin/vitest run --coverage",
+    "typecheck:test": "./node_modules/.bin/tsc -p tsconfig.test.json --noEmit",
+    "verify": "bash ./scripts/verify.sh",
     "watch": "node --experimental-strip-types ./scripts/generate-typert.ts && ./node_modules/.bin/tsdown --watch"
   },
   "dependencies": {
