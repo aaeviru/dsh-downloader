@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { ConfigPageForm } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { SUKEBEI_CATEGORIES } from '../src/catalog.ts'
@@ -30,33 +30,87 @@ async function page(kind?: SourceKind) {
   await screen.findByLabelText(en.endpoint)
   return props
 }
+function filterTablist(): HTMLElement {
+  return screen.getByRole('tablist', { name: en.uploadFilter })
+}
+function filterTabs(): HTMLButtonElement[] {
+  return within(filterTablist()).getAllByRole('tab') as HTMLButtonElement[]
+}
+function filterTab(label: string): HTMLButtonElement {
+  return within(filterTablist()).getByRole('tab', { name: label }) as HTMLButtonElement
+}
+function selectedFilterLabel(): string | null {
+  return within(filterTablist()).getByRole('tab', { selected: true }).textContent
+}
+function categoryTrigger(): HTMLButtonElement {
+  return screen.getByLabelText(en.category) as HTMLButtonElement
+}
+
 it('loads a one-line summary', async () => {
   const props = fixture()
   const view = render(<SettingsPage view="summary" {...props} />)
   expect(view.container.textContent).toBe('')
   expect(await screen.findByText('127.0.0.1:8082 · No filter · Art — Anime')).toBeTruthy()
 })
-it('renders the accepted values and all categories', async () => {
+it('renders the accepted values and all categories without native selects', async () => {
   await page()
-  expect((screen.getByLabelText(en.endpoint) as HTMLInputElement).value).toBe('http://127.0.0.1:8082/jsonrpc')
-  expect((screen.getByLabelText(en.uploadFilter) as HTMLSelectElement).value).toBe('0')
-  const category = screen.getByLabelText(en.category) as HTMLSelectElement
-  expect(category.value).toBe('1_1')
-  expect(category.options).toHaveLength(10)
+  expect(document.querySelectorAll('select')).toHaveLength(0)
+  const endpoint = screen.getByLabelText(en.endpoint) as HTMLInputElement
+  expect(endpoint.value).toBe('http://127.0.0.1:8082/jsonrpc')
+  expect(endpoint.getAttribute('autocorrect')).toBe('off')
+  expect(endpoint.getAttribute('autocapitalize')).toBe('none')
+  expect(endpoint.getAttribute('spellcheck')).toBe('false')
+  expect(filterTabs()).toHaveLength(3)
+  expect(selectedFilterLabel()).toBe(en.filter0)
+  const trigger = categoryTrigger()
+  expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  expect(trigger.textContent).toContain(en['category.1_1'])
+  fireEvent.click(trigger)
+  expect(trigger.getAttribute('aria-expanded')).toBe('true')
+  const menu = screen.getByRole('menu')
+  expect(within(menu).getAllByRole('menuitem')).toHaveLength(10)
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(trigger.getAttribute('aria-expanded')).toBe('false')
 })
 it('saves only touched fields with the accepted revision and reloads info', async () => {
   const { form, download } = await page()
-  fireEvent.change(screen.getByLabelText(en.uploadFilter), { target: { value: '2' } })
+  fireEvent.click(filterTab(en.filter2))
   fireEvent.click(screen.getByRole('button', { name: en.save }))
   await screen.findByText(en.saved)
   expect(form.mutate).toHaveBeenCalledExactlyOnceWith([{ op: 'set', path: ['qualityFilter'], value: '2' }], 7)
   expect(download.settingsInfo).toHaveBeenCalledTimes(2)
 })
+it('selects a category from the menu and saves only category', async () => {
+  const { form, download } = await page()
+  fireEvent.click(categoryTrigger())
+  fireEvent.click(screen.getByRole('menuitem', { name: en['category.2_2'] }))
+  expect(screen.queryByRole('menu')).toBeNull()
+  expect(categoryTrigger().textContent).toContain(en['category.2_2'])
+  fireEvent.click(screen.getByRole('button', { name: en.save }))
+  await screen.findByText(en.saved)
+  expect(form.mutate).toHaveBeenCalledExactlyOnceWith([{ op: 'set', path: ['category'], value: '2_2' }], 7)
+  expect(download.settingsInfo).toHaveBeenCalledTimes(2)
+})
+it('supports keyboard navigation on the quality filter segmented control and category trigger', async () => {
+  await page()
+  const firstTab = filterTab(en.filter0)
+  firstTab.focus()
+  fireEvent.keyDown(firstTab, { key: 'ArrowRight' })
+  expect(selectedFilterLabel()).toBe(en.filter1)
+  fireEvent.keyDown(filterTab(en.filter1), { key: 'End' })
+  expect(selectedFilterLabel()).toBe(en.filter2)
+  fireEvent.keyDown(filterTab(en.filter2), { key: 'Home' })
+  expect(selectedFilterLabel()).toBe(en.filter0)
+  fireEvent.keyDown(categoryTrigger(), { key: 'ArrowDown' })
+  expect(screen.getByRole('menu')).toBeTruthy()
+})
 it('cancels drafts without writing', async () => {
   const { form } = await page()
-  fireEvent.change(screen.getByLabelText(en.uploadFilter), { target: { value: '2' } })
+  fireEvent.click(filterTab(en.filter2))
   fireEvent.click(screen.getByRole('button', { name: en.cancel }))
-  expect((screen.getByLabelText(en.uploadFilter) as HTMLSelectElement).value).toBe('0')
+  expect(selectedFilterLabel()).toBe(en.filter0)
   expect(form.mutate).not.toHaveBeenCalled()
 })
 it('tests a staged endpoint without saving', async () => {
@@ -67,15 +121,16 @@ it('tests a staged endpoint without saving', async () => {
   expect(download.testConnection).toHaveBeenCalledExactlyOnceWith('https://aria.example/jsonrpc')
   expect(form.mutate).not.toHaveBeenCalled()
 })
-it('disables both selects for unknown sources', async () => {
+it('disables both source controls for unknown sources', async () => {
   await page('unknown')
-  for (const control of screen.getAllByRole('combobox')) expect((control as HTMLSelectElement).disabled).toBe(true)
+  for (const tab of filterTabs()) expect(tab.disabled).toBe(true)
+  expect(categoryTrigger().disabled).toBe(true)
   expect(screen.getByText(en.sourceUnsupported)).toBeTruthy()
 })
-it('disables both selects for Nyaa sources', async () => {
+it('disables both source controls for Nyaa sources', async () => {
   await page('nyaa')
-  expect((screen.getByLabelText(en.uploadFilter) as HTMLSelectElement).disabled).toBe(true)
-  expect((screen.getByLabelText(en.category) as HTMLSelectElement).disabled).toBe(true)
+  for (const tab of filterTabs()) expect(tab.disabled).toBe(true)
+  expect(categoryTrigger().disabled).toBe(true)
   expect(screen.getByText(en.sourceUnsupported)).toBeTruthy()
 })
 it('blocks saving and testing an invalid endpoint', async () => {
@@ -95,10 +150,10 @@ it.each(['refused', 'rejected'])('keeps drafts after a %s save for retry', async
   const { form } = await page()
   if (outcome === 'refused') form.mutate.mockResolvedValueOnce(false)
   else form.mutate.mockRejectedValueOnce(new Error('offline'))
-  fireEvent.change(screen.getByLabelText(en.uploadFilter), { target: { value: '2' } })
+  fireEvent.click(filterTab(en.filter2))
   fireEvent.click(screen.getByRole('button', { name: en.save }))
   await screen.findByText(en.saveFailed)
-  expect((screen.getByLabelText(en.uploadFilter) as HTMLSelectElement).value).toBe('2')
+  expect(selectedFilterLabel()).toBe(en.filter2)
   fireEvent.click(screen.getByRole('button', { name: en.save }))
   await screen.findByText(en.saved)
   expect(form.mutate).toHaveBeenCalledTimes(2)
@@ -109,6 +164,8 @@ it('renders read-only controls', async () => {
   render(<SettingsPage view="page" {...props} />)
   await screen.findByText(en.settingsReadOnly)
   expect((screen.getByLabelText(en.endpoint) as HTMLInputElement).disabled).toBe(true)
+  for (const tab of filterTabs()) expect(tab.disabled).toBe(true)
+  expect(categoryTrigger().disabled).toBe(true)
   expect((screen.getByRole('button', { name: en.save }) as HTMLButtonElement).disabled).toBe(true)
 })
 it('retries settings info after a transport failure', async () => {
@@ -124,13 +181,13 @@ it('uses legacy defaults and preserves touched drafts across accepted updates', 
   const form: ConfigPageForm = { ...props.form, state: { ...props.form.state, value: undefined } }
   const view = render(<SettingsPage {...props} form={form} view="page" />)
   await screen.findByLabelText(en.endpoint)
-  expect((screen.getByLabelText(en.category) as HTMLSelectElement).value).toBe('1_1')
-  fireEvent.change(screen.getByLabelText(en.uploadFilter), { target: { value: '2' } })
+  expect(categoryTrigger().textContent).toContain(en['category.1_1'])
+  fireEvent.click(filterTab(en.filter2))
   const updated = { ...form, state: { ...form.state, value: { ...props.form.state.value, qualityFilter: '1' } } }
   view.rerender(<SettingsPage {...props} form={updated} view="page" />)
-  expect((screen.getByLabelText(en.uploadFilter) as HTMLSelectElement).value).toBe('2')
+  expect(selectedFilterLabel()).toBe(en.filter2)
   fireEvent.click(screen.getByRole('button', { name: en.cancel }))
-  expect((screen.getByLabelText(en.uploadFilter) as HTMLSelectElement).value).toBe('1')
+  expect(selectedFilterLabel()).toBe(en.filter1)
 })
 it.each(['invalid', 'auth', 'timeout', 'unreachable', 'protocol'] as const)('reports a %s connection result', async reason => {
   const props = fixture()

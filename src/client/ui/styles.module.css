@@ -1,0 +1,395 @@
+/* DSH Downloader client UI stylesheet.
+ * Consumes only DSH --dsw-* semantic tokens so light and dark themes work automatically.
+ * No literal hex/rgb/rgba colors; all :hover rules are gated inside @media (hover: hover).
+ */
+
+.panelRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 24px;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  box-sizing: border-box;
+}
+
+.panelHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.panelDescription {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.preferenceArea {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.searchInput {
+  min-width: 220px;
+  flex: 1 1 240px;
+  max-width: 420px;
+}
+
+.savedSearchesMenu {
+  padding: 12px;
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--dsw-alias-border-l2);
+  box-shadow: var(--dsw-elevation-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.savedSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.savedSectionTitle {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.savedItemRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.savedItemButton {
+  overflow-wrap: anywhere;
+  text-align: left;
+  justify-content: flex-start;
+  height: auto;
+  min-height: 28px;
+  padding-block: 4px;
+}
+
+.savedFooter {
+  display: flex;
+  justify-content: flex-start;
+  padding-top: 6px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+
+.emptyHint {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.statusBanner {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--dsw-radius-md);
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.statusMessage {
+  margin: 0;
+}
+
+.statusError {
+  border-color: var(--dsw-alias-state-error-primary);
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.statusSuccess {
+  border-color: var(--dsw-alias-state-success-primary);
+  background: var(--dsw-alias-state-success-tertiary);
+  color: var(--dsw-alias-label-primary);
+}
+
+.candidateTable {
+  display: flex;
+  flex-direction: column;
+}
+
+.candidateHeader {
+  display: grid;
+  grid-template-columns: 1fr 120px 110px 70px 70px;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  font-size: 12px;
+}
+
+.sortButton {
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  text-align: left;
+  cursor: pointer;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  border-radius: var(--dsw-radius-sm);
+}
+
+@media (hover: hover) {
+  .sortButton:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.sortButton:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.sortButtonActive {
+  color: var(--dsw-alias-label-primary);
+  font-weight: 600;
+}
+
+.candidateList {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.candidateItem {
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  transition: background-color 120ms ease;
+}
+
+@media (hover: hover) {
+  .candidateItem:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.candidateSubmitted {
+  background: var(--dsw-alias-state-success-tertiary);
+}
+
+@media (hover: hover) {
+  .candidateSubmitted:hover {
+    background: var(--dsw-alias-state-success-tertiary);
+  }
+}
+
+.candidateRow {
+  display: grid;
+  grid-template-columns: 1fr 120px 110px 70px 70px;
+  gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
+  text-align: left;
+  cursor: pointer;
+  padding: 8px;
+  color: inherit;
+  align-items: center;
+}
+
+.candidateRowDisabled {
+  cursor: not-allowed;
+}
+
+.candidateTitleCell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.candidateTitleButton {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+  border-radius: var(--dsw-radius-sm);
+}
+
+.candidateTitleButton:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.candidateMeta {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.candidateCount {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.candidateNote {
+  margin: 0;
+  padding: 0 8px 6px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.pagination {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.pageIndicator {
+  font-size: 13px;
+  color: var(--dsw-alias-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* SettingsPage layout and form controls */
+
+.settingsRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-bg-base);
+  box-sizing: border-box;
+  max-width: 640px;
+}
+
+.settingsHeading {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.settingsFields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-primary);
+}
+
+.fieldHint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.fieldError {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.segmentedControl {
+  max-width: 100%;
+}
+
+.categoryMenu {
+  width: 100%;
+  max-width: 320px;
+}
+
+.categoryTrigger {
+  width: 100%;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.categoryTriggerText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.categoryChevron {
+  flex: none;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.categoryMenuList {
+  min-width: 240px;
+}
+
+.endpointInput {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.inputInvalid {
+  border-color: var(--dsw-alias-state-error-primary);
+}
+
+.settingsActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .candidateItem {
+    transition: none;
+  }
+}
