@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
 import { QUALITY_FILTERS } from '../catalog.ts'
 import type { SettingsInfo } from '../types.ts'
 import type { DownloaderKey } from './locales.ts'
 import type { DownloadNamespace } from './namespace.ts'
-import { Button, Input, Menu, SegmentedControl, cx, type MenuItem } from './ui/primitives.ts'
+import { Button, Input, MenuSurface, cx } from './ui/primitives.ts'
 import css from './ui/styles.module.css'
 
 type Translate = (key: DownloaderKey) => string
@@ -30,6 +30,11 @@ export function SettingsPage({ view, form, t, download }: PluginConfigViewProps 
   const [categoryOpen, setCategoryOpen] = useState(false)
   const [message, setMessage] = useState<{ text: string; error: boolean }>()
   const [testMessage, setTestMessage] = useState<{ text: string; error: boolean }>()
+  const categoryAreaRef = useRef<HTMLDivElement>(null)
+  const categoryTriggerRef = useRef<HTMLButtonElement>(null)
+  const categoryListRef = useRef<HTMLDivElement>(null)
+  const pendingFocusIndex = useRef<number | null>(null)
+
   const load = useCallback(async () => {
     setLoading(true)
     setLoadError(false)
@@ -46,6 +51,28 @@ export function SettingsPage({ view, form, t, download }: PluginConfigViewProps 
 
   const valid = /^https?:\/\/[^@/?#\s]+(?:\/[^\s]*)?$/.test(draft.endpoint)
   const editable = form?.state.status === 'ready' && form.state.writable
+  const sourceControlsDisabled = !editable || saving || info?.source.kind !== 'sukebei'
+  const categoryMenuOpen = categoryOpen && !sourceControlsDisabled
+
+  useEffect(() => {
+    if (!categoryMenuOpen) return
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !categoryAreaRef.current?.contains(event.target)) {
+        setCategoryOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => { document.removeEventListener('pointerdown', onPointerDown) }
+  }, [categoryMenuOpen])
+
+  useEffect(() => {
+    if (!categoryMenuOpen || pendingFocusIndex.current === null) return
+    const targetIndex = pendingFocusIndex.current
+    pendingFocusIndex.current = null
+    const options = categoryListRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')
+    options?.[targetIndex]?.focus()
+  }, [categoryMenuOpen])
+
   function change(field: Field, value: string) {
     touched.current.add(field)
     setDraft(previous => ({ ...previous, [field]: value }))
@@ -108,75 +135,156 @@ export function SettingsPage({ view, form, t, download }: PluginConfigViewProps 
     )
   }
 
-  const sourceControlsDisabled = !editable || saving || info.source.kind !== 'sukebei'
-  const categoryMenuOpen = categoryOpen && !sourceControlsDisabled
-  const selectedCategory = info.source.categories.find(option => option.code === draft.category)
+  const categories = info.source.categories
+  const selectedCategoryIndex = Math.max(0, categories.findIndex(option => option.code === draft.category))
+  const selectedCategory = categories.find(option => option.code === draft.category)
   const selectedCategoryLabel = selectedCategory ? t(selectedCategory.label as DownloaderKey) : draft.category
-  const qualityFilterOptions = QUALITY_FILTERS.map(filter => ({
-    value: filter,
-    label: t(`filter${filter}`),
-  }))
-  const categoryItems: readonly MenuItem[] = info.source.categories.map(option => ({
-    id: option.code,
-    label: t(option.label as DownloaderKey),
-  }))
+  const listboxId = `${id}-category-listbox`
+
+  function openCategoryAt(index: number) {
+    pendingFocusIndex.current = Math.max(0, Math.min(index, categories.length - 1))
+    setCategoryOpen(true)
+  }
+
+  function selectCategory(code: string) {
+    change('category', code)
+    setCategoryOpen(false)
+    categoryTriggerRef.current?.focus()
+  }
+
+  function onCategoryTriggerKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      if (!categoryMenuOpen) openCategoryAt(selectedCategoryIndex)
+      else categoryListRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')[selectedCategoryIndex]?.focus()
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      if (!categoryMenuOpen) openCategoryAt(selectedCategoryIndex)
+      else categoryListRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')[selectedCategoryIndex]?.focus()
+    } else if (event.key === 'Escape' && categoryMenuOpen) {
+      event.preventDefault()
+      setCategoryOpen(false)
+    } else if (event.key === 'Tab' && categoryMenuOpen) {
+      setCategoryOpen(false)
+    }
+  }
+
+  function onCategoryOptionKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number, code: string) {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      const next = (index + 1) % categories.length
+      categoryListRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')[next]?.focus()
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      const prev = (index - 1 + categories.length) % categories.length
+      categoryListRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')[prev]?.focus()
+    } else if (event.key === 'Home') {
+      event.preventDefault()
+      categoryListRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')[0]?.focus()
+    } else if (event.key === 'End') {
+      event.preventDefault()
+      categoryListRef.current?.querySelectorAll<HTMLButtonElement>('[role="option"]')[categories.length - 1]?.focus()
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      selectCategory(code)
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      setCategoryOpen(false)
+      categoryTriggerRef.current?.focus()
+    } else if (event.key === 'Tab') {
+      // Tab leaves the picker without committing the focused option.
+      setCategoryOpen(false)
+    }
+  }
 
   return (
     <section className={css.settingsRoot}>
       <h2 className={css.settingsHeading}>{t('settings')}</h2>
       {!form.state.writable && <p role="status" className={css.statusBanner}>{t('settingsReadOnly')}</p>}
       <div className={css.settingsFields}>
-        <div className={css.field}>
-          <span id={`${id}-filter-label`} className={css.fieldLabel}>{t('uploadFilter')}</span>
-          <SegmentedControl
-            id={`${id}-filter`}
-            value={draft.qualityFilter}
-            options={qualityFilterOptions}
-            onChange={next => { change('qualityFilter', next) }}
-            label={t('uploadFilter')}
-            disabled={sourceControlsDisabled}
-            className={css.segmentedControl}
-          />
-        </div>
-        <div className={css.field}>
+        <fieldset className={css.radioFieldset} disabled={sourceControlsDisabled}>
+          <legend className={css.fieldLabel}>{t('uploadFilter')}</legend>
+          <div className={css.radioGroup}>
+            {QUALITY_FILTERS.map(filter => {
+              const checked = draft.qualityFilter === filter
+              const radioId = `${id}-filter-${filter}`
+              return (
+                <label
+                  key={filter}
+                  htmlFor={radioId}
+                  className={cx(
+                    css.radioOption,
+                    checked && css.radioOptionChecked,
+                    sourceControlsDisabled && css.radioOptionDisabled,
+                  )}
+                >
+                  <input
+                    id={radioId}
+                    type="radio"
+                    name={`${id}-filter`}
+                    value={filter}
+                    checked={checked}
+                    disabled={sourceControlsDisabled}
+                    className={css.visuallyHidden}
+                    onChange={() => { change('qualityFilter', filter) }}
+                  />
+                  <span>{t(`filter${filter}`)}</span>
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
+        <div ref={categoryAreaRef} className={cx(css.field, css.categoryField)}>
           <label id={`${id}-category-label`} htmlFor={`${id}-category`} className={css.fieldLabel}>
             {t('category')}
           </label>
-          <Menu
-            open={categoryMenuOpen}
-            items={categoryItems}
-            selectedId={draft.category}
-            dense
-            onSelect={code => {
-              change('category', code)
-              setCategoryOpen(false)
+          <Button
+            ref={categoryTriggerRef}
+            id={`${id}-category`}
+            variant="outline"
+            size="sm"
+            disabled={sourceControlsDisabled}
+            aria-haspopup="listbox"
+            aria-expanded={categoryMenuOpen}
+            aria-controls={categoryMenuOpen ? listboxId : undefined}
+            aria-labelledby={`${id}-category-label ${id}-category`}
+            className={css.categoryTrigger}
+            onClick={() => {
+              if (categoryMenuOpen) setCategoryOpen(false)
+              else openCategoryAt(selectedCategoryIndex)
             }}
-            onClose={() => { setCategoryOpen(false) }}
-            className={css.categoryMenu}
-            listClassName={css.categoryMenuList}
-            anchor={
-              <Button
-                id={`${id}-category`}
-                variant="outline"
-                size="sm"
-                disabled={sourceControlsDisabled}
-                aria-haspopup="menu"
-                aria-expanded={categoryMenuOpen}
-                aria-labelledby={`${id}-category-label ${id}-category`}
-                className={css.categoryTrigger}
-                onClick={() => { setCategoryOpen(open => !open) }}
-                onKeyDown={event => {
-                  if (!categoryMenuOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-                    event.preventDefault()
-                    setCategoryOpen(true)
-                  }
-                }}
-              >
-                <span className={css.categoryTriggerText}>{selectedCategoryLabel}</span>
-                <span aria-hidden="true" className={css.categoryChevron}>▾</span>
-              </Button>
-            }
-          />
+            onKeyDown={onCategoryTriggerKeyDown}
+          >
+            <span className={css.categoryTriggerText}>{selectedCategoryLabel}</span>
+            <span aria-hidden="true" className={css.categoryChevron}>▾</span>
+          </Button>
+          {categoryMenuOpen && (
+            <MenuSurface
+              ref={categoryListRef}
+              id={listboxId}
+              role="listbox"
+              aria-labelledby={`${id}-category-label`}
+              className={css.categoryListbox}
+            >
+              {categories.map((option, index) => {
+                const selected = option.code === draft.category
+                return (
+                  <button
+                    key={option.code}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    className={cx(css.categoryOption, selected && css.categoryOptionSelected)}
+                    onClick={() => { selectCategory(option.code) }}
+                    onKeyDown={event => { onCategoryOptionKeyDown(event, index, option.code) }}
+                  >
+                    <span className={css.categoryOptionLabel}>{t(option.label as DownloaderKey)}</span>
+                    {selected && <span aria-hidden="true" className={css.categoryCheck}>✓</span>}
+                  </button>
+                )
+              })}
+            </MenuSurface>
+          )}
         </div>
         {info.source.kind !== 'sukebei' && <p role="status" className={css.fieldHint}>{t('sourceUnsupported')}</p>}
         <div className={css.field}>

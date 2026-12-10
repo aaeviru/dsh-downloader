@@ -30,17 +30,17 @@ async function page(kind?: SourceKind) {
   await screen.findByLabelText(en.endpoint)
   return props
 }
-function filterTablist(): HTMLElement {
-  return screen.getByRole('tablist', { name: en.uploadFilter })
+function filterGroup(): HTMLElement {
+  return screen.getByRole('group', { name: en.uploadFilter })
 }
-function filterTabs(): HTMLButtonElement[] {
-  return within(filterTablist()).getAllByRole('tab') as HTMLButtonElement[]
+function filterRadios(): HTMLInputElement[] {
+  return within(filterGroup()).getAllByRole('radio') as HTMLInputElement[]
 }
-function filterTab(label: string): HTMLButtonElement {
-  return within(filterTablist()).getByRole('tab', { name: label }) as HTMLButtonElement
+function filterRadio(label: string): HTMLInputElement {
+  return within(filterGroup()).getByRole('radio', { name: label }) as HTMLInputElement
 }
-function selectedFilterLabel(): string | null {
-  return within(filterTablist()).getByRole('tab', { selected: true }).textContent
+function selectedFilterValue(): string | undefined {
+  return filterRadios().find(radio => radio.checked)?.value
 }
 function categoryTrigger(): HTMLButtonElement {
   return screen.getByLabelText(en.category) as HTMLButtonElement
@@ -52,65 +52,87 @@ it('loads a one-line summary', async () => {
   expect(view.container.textContent).toBe('')
   expect(await screen.findByText('127.0.0.1:8082 · No filter · Art — Anime')).toBeTruthy()
 })
-it('renders the accepted values and all categories without native selects', async () => {
+it('renders accepted values with valid ARIA radio group and listbox without native selects', async () => {
   await page()
   expect(document.querySelectorAll('select')).toHaveLength(0)
+  expect(document.querySelectorAll('[role="tab"]')).toHaveLength(0)
+  for (const el of document.querySelectorAll('[aria-controls]')) {
+    const targetId = el.getAttribute('aria-controls')
+    expect(targetId && document.getElementById(targetId)).toBeTruthy()
+  }
   const endpoint = screen.getByLabelText(en.endpoint) as HTMLInputElement
   expect(endpoint.value).toBe('http://127.0.0.1:8082/jsonrpc')
   expect(endpoint.getAttribute('autocorrect')).toBe('off')
   expect(endpoint.getAttribute('autocapitalize')).toBe('none')
   expect(endpoint.getAttribute('spellcheck')).toBe('false')
-  expect(filterTabs()).toHaveLength(3)
-  expect(selectedFilterLabel()).toBe(en.filter0)
+  expect(filterRadios()).toHaveLength(3)
+  expect(selectedFilterValue()).toBe('0')
   const trigger = categoryTrigger()
-  expect(trigger.getAttribute('aria-haspopup')).toBe('menu')
+  expect(trigger.getAttribute('aria-haspopup')).toBe('listbox')
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  expect(trigger.getAttribute('aria-controls')).toBeNull()
   expect(trigger.textContent).toContain(en['category.1_1'])
   fireEvent.click(trigger)
   expect(trigger.getAttribute('aria-expanded')).toBe('true')
-  const menu = screen.getByRole('menu')
-  expect(within(menu).getAllByRole('menuitem')).toHaveLength(10)
-  fireEvent.keyDown(document, { key: 'Escape' })
-  expect(screen.queryByRole('menu')).toBeNull()
+  const listbox = screen.getByRole('listbox', { name: en.category })
+  expect(trigger.getAttribute('aria-controls')).toBe(listbox.id)
+  expect(within(listbox).getAllByRole('option')).toHaveLength(10)
+  fireEvent.keyDown(within(listbox).getByRole('option', { selected: true }), { key: 'Escape' })
+  expect(screen.queryByRole('listbox')).toBeNull()
   expect(trigger.getAttribute('aria-expanded')).toBe('false')
+  expect(document.activeElement).toBe(trigger)
 })
 it('saves only touched fields with the accepted revision and reloads info', async () => {
   const { form, download } = await page()
-  fireEvent.click(filterTab(en.filter2))
+  fireEvent.click(filterRadio(en.filter2))
   fireEvent.click(screen.getByRole('button', { name: en.save }))
   await screen.findByText(en.saved)
   expect(form.mutate).toHaveBeenCalledExactlyOnceWith([{ op: 'set', path: ['qualityFilter'], value: '2' }], 7)
   expect(download.settingsInfo).toHaveBeenCalledTimes(2)
 })
-it('selects a category from the menu and saves only category', async () => {
+it('selects a category from the listbox and saves only category', async () => {
   const { form, download } = await page()
   fireEvent.click(categoryTrigger())
-  fireEvent.click(screen.getByRole('menuitem', { name: en['category.2_2'] }))
-  expect(screen.queryByRole('menu')).toBeNull()
+  fireEvent.click(screen.getByRole('option', { name: en['category.2_2'] }))
+  expect(screen.queryByRole('listbox')).toBeNull()
   expect(categoryTrigger().textContent).toContain(en['category.2_2'])
   fireEvent.click(screen.getByRole('button', { name: en.save }))
   await screen.findByText(en.saved)
   expect(form.mutate).toHaveBeenCalledExactlyOnceWith([{ op: 'set', path: ['category'], value: '2_2' }], 7)
   expect(download.settingsInfo).toHaveBeenCalledTimes(2)
 })
-it('supports keyboard navigation on the quality filter segmented control and category trigger', async () => {
-  await page()
-  const firstTab = filterTab(en.filter0)
-  firstTab.focus()
-  fireEvent.keyDown(firstTab, { key: 'ArrowRight' })
-  expect(selectedFilterLabel()).toBe(en.filter1)
-  fireEvent.keyDown(filterTab(en.filter1), { key: 'End' })
-  expect(selectedFilterLabel()).toBe(en.filter2)
-  fireEvent.keyDown(filterTab(en.filter2), { key: 'Home' })
-  expect(selectedFilterLabel()).toBe(en.filter0)
-  fireEvent.keyDown(categoryTrigger(), { key: 'ArrowDown' })
-  expect(screen.getByRole('menu')).toBeTruthy()
+it('navigates category listbox with Arrow/Home/End/Enter and closes without committing on Tab', async () => {
+  const { form } = await page()
+  const trigger = categoryTrigger()
+  trigger.focus()
+  fireEvent.keyDown(trigger, { key: 'ArrowDown' })
+  const listbox = screen.getByRole('listbox', { name: en.category })
+  const options = within(listbox).getAllByRole('option')
+  expect(document.activeElement).toBe(options[2])
+  fireEvent.keyDown(options[2]!, { key: 'ArrowDown' })
+  expect(document.activeElement).toBe(options[3])
+  // Pressing Tab must close the listbox without changing category or enabling Save.
+  fireEvent.keyDown(options[3]!, { key: 'Tab' })
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(trigger.textContent).toContain(en['category.1_1'])
+  expect((screen.getByRole('button', { name: en.save }) as HTMLButtonElement).disabled).toBe(true)
+  expect(form.mutate).not.toHaveBeenCalled()
+
+  // Reopen, jump to End, and commit with Enter.
+  fireEvent.keyDown(trigger, { key: 'ArrowUp' })
+  const reopenedOptions = within(screen.getByRole('listbox', { name: en.category })).getAllByRole('option')
+  fireEvent.keyDown(reopenedOptions[2]!, { key: 'End' })
+  expect(document.activeElement).toBe(reopenedOptions[9])
+  fireEvent.keyDown(reopenedOptions[9]!, { key: 'Enter' })
+  expect(screen.queryByRole('listbox')).toBeNull()
+  expect(trigger.textContent).toContain(en['category.2_2'])
+  expect((screen.getByRole('button', { name: en.save }) as HTMLButtonElement).disabled).toBe(false)
 })
 it('cancels drafts without writing', async () => {
   const { form } = await page()
-  fireEvent.click(filterTab(en.filter2))
+  fireEvent.click(filterRadio(en.filter2))
   fireEvent.click(screen.getByRole('button', { name: en.cancel }))
-  expect(selectedFilterLabel()).toBe(en.filter0)
+  expect(selectedFilterValue()).toBe('0')
   expect(form.mutate).not.toHaveBeenCalled()
 })
 it('tests a staged endpoint without saving', async () => {
@@ -123,13 +145,13 @@ it('tests a staged endpoint without saving', async () => {
 })
 it('disables both source controls for unknown sources', async () => {
   await page('unknown')
-  for (const tab of filterTabs()) expect(tab.disabled).toBe(true)
+  for (const radio of filterRadios()) expect(radio.disabled).toBe(true)
   expect(categoryTrigger().disabled).toBe(true)
   expect(screen.getByText(en.sourceUnsupported)).toBeTruthy()
 })
 it('disables both source controls for Nyaa sources', async () => {
   await page('nyaa')
-  for (const tab of filterTabs()) expect(tab.disabled).toBe(true)
+  for (const radio of filterRadios()) expect(radio.disabled).toBe(true)
   expect(categoryTrigger().disabled).toBe(true)
   expect(screen.getByText(en.sourceUnsupported)).toBeTruthy()
 })
@@ -150,10 +172,10 @@ it.each(['refused', 'rejected'])('keeps drafts after a %s save for retry', async
   const { form } = await page()
   if (outcome === 'refused') form.mutate.mockResolvedValueOnce(false)
   else form.mutate.mockRejectedValueOnce(new Error('offline'))
-  fireEvent.click(filterTab(en.filter2))
+  fireEvent.click(filterRadio(en.filter2))
   fireEvent.click(screen.getByRole('button', { name: en.save }))
   await screen.findByText(en.saveFailed)
-  expect(selectedFilterLabel()).toBe(en.filter2)
+  expect(selectedFilterValue()).toBe('2')
   fireEvent.click(screen.getByRole('button', { name: en.save }))
   await screen.findByText(en.saved)
   expect(form.mutate).toHaveBeenCalledTimes(2)
@@ -164,7 +186,7 @@ it('renders read-only controls', async () => {
   render(<SettingsPage view="page" {...props} />)
   await screen.findByText(en.settingsReadOnly)
   expect((screen.getByLabelText(en.endpoint) as HTMLInputElement).disabled).toBe(true)
-  for (const tab of filterTabs()) expect(tab.disabled).toBe(true)
+  for (const radio of filterRadios()) expect(radio.disabled).toBe(true)
   expect(categoryTrigger().disabled).toBe(true)
   expect((screen.getByRole('button', { name: en.save }) as HTMLButtonElement).disabled).toBe(true)
 })
@@ -182,12 +204,12 @@ it('uses legacy defaults and preserves touched drafts across accepted updates', 
   const view = render(<SettingsPage {...props} form={form} view="page" />)
   await screen.findByLabelText(en.endpoint)
   expect(categoryTrigger().textContent).toContain(en['category.1_1'])
-  fireEvent.click(filterTab(en.filter2))
+  fireEvent.click(filterRadio(en.filter2))
   const updated = { ...form, state: { ...form.state, value: { ...props.form.state.value, qualityFilter: '1' } } }
   view.rerender(<SettingsPage {...props} form={updated} view="page" />)
-  expect(selectedFilterLabel()).toBe(en.filter2)
+  expect(selectedFilterValue()).toBe('2')
   fireEvent.click(screen.getByRole('button', { name: en.cancel }))
-  expect(selectedFilterLabel()).toBe(en.filter1)
+  expect(selectedFilterValue()).toBe('1')
 })
 it.each(['invalid', 'auth', 'timeout', 'unreachable', 'protocol'] as const)('reports a %s connection result', async reason => {
   const props = fixture()
