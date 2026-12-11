@@ -1,0 +1,1 @@
+{"version":3,"file":"primitives.d.ts","sourceRoot":"","sources":["../../../../src/client/ui/primitives.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,MAAM,EAAE,KAAK,EAAE,WAAW,EAAE,MAAM,uCAAuC,CAAA;AAClF,YAAY,EAAE,aAAa,EAAE,gBAAgB,EAAE,MAAM,uCAAuC,CAAA;AAE5F,8EAA8E;AAC9E,wBAAgB,EAAE,CAAC,GAAG,KAAK,EAAE,SAAS,CAAC,MAAM,GAAG,KAAK,GAAG,IAAI,GAAG,SAAS,CAAC,EAAE,GAAG,MAAM,CAEnF"}

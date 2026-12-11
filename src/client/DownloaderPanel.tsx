@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { Candidate, Preferences } from '../types.ts'
 import type { DownloaderKey } from './locales.ts'
 import type { DownloadNamespace, SubmitResult } from './namespace.ts'
+import { Button, Input, MenuSurface, cx } from './ui/primitives.ts'
+import css from './ui/styles.module.css'
 
 type Translate = (key: DownloaderKey) => string
 type State = { kind: 'loading' | 'error' | 'ready' }
@@ -11,7 +13,7 @@ function formatPublished(publishedAt: string | null): string {
   if (publishedAt === null) return '—'
   const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Tokyo', year: 'numeric', month: 'numeric', day: 'numeric' })
     .formatToParts(new Date(publishedAt))
-  const value = (type: string): string => parts.find(part => part.type === type)!.value
+  const value = (type: string): string => parts.find(part => part.type === type)?.value ?? ''
   return `${value('year')}年${value('month')}月${value('day')}日`
 }
 
@@ -73,36 +75,44 @@ function CandidateRow({ candidate, t, download, gid, selected, select, refreshSu
     select()
     if (gid === undefined && candidate.submittable) void submit()
   }
-  const columns = '1fr 120px 70px 70px 70px'
   return (
-    <li data-submitted={gid !== undefined} style={{ background: gid !== undefined ? 'var(--dsw-alias-state-success-tertiary)' : 'none' }}>
+    <li data-submitted={gid !== undefined} className={cx(css.candidateItem, gid !== undefined && css.candidateSubmitted)}>
       <div
         onClick={activate}
-        style={{
-          display: 'grid', gridTemplateColumns: columns, gap: 8, width: '100%',
-          textAlign: 'left', cursor: candidate.submittable ? 'pointer' : 'not-allowed',
-          padding: '8px 4px', borderBottom: '1px solid var(--dsw-alias-border-l2)', color: 'inherit',
-        }}
+        className={cx(css.candidateRow, !candidate.submittable && css.candidateRowDisabled)}
       >
-        <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button type="button" disabled={pending || (gid === undefined && !candidate.submittable)}
-            style={{ background: 'none', border: 'none', padding: 0, color: 'inherit', textAlign: 'left', cursor: 'inherit' }}>
+        <span className={css.candidateTitleCell}>
+          <button
+            type="button"
+            disabled={pending || (gid === undefined && !candidate.submittable)}
+            className={css.candidateTitleButton}
+          >
             <span>{candidate.title}</span>
           </button>
-          {selected && gid !== undefined && <button type="button" aria-label={t('resubmit')}
-            disabled={pending || !candidate.submittable}
-            onClick={event => { event.stopPropagation(); void submit(true) }}>
-            <span aria-hidden="true">↻</span>
-          </button>}
+          {selected && gid !== undefined && (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={t('resubmit')}
+              disabled={pending || !candidate.submittable}
+              onClick={event => { event.stopPropagation(); void submit(true) }}
+            >
+              <span aria-hidden="true">↻</span>
+            </Button>
+          )}
         </span>
-        <span style={{ color: 'var(--dsw-alias-label-secondary)' }}>{candidate.sizeBytes === null ? t('unknownSize') : new Intl.NumberFormat(undefined, { style: 'unit', unit: 'byte' }).format(candidate.sizeBytes)}</span>
-        <span style={{ color: 'var(--dsw-alias-label-secondary)' }}>{published}</span>
-        <span>{candidate.seeders ?? '—'}</span>
-        <span>{candidate.downloads ?? '—'}</span>
+        <span className={css.candidateMeta}>
+          {candidate.sizeBytes === null
+            ? t('unknownSize')
+            : new Intl.NumberFormat(undefined, { style: 'unit', unit: 'byte' }).format(candidate.sizeBytes)}
+        </span>
+        <span className={css.candidateMeta}>{published}</span>
+        <span className={css.candidateCount}>{candidate.seeders ?? '—'}</span>
+        <span className={css.candidateCount}>{candidate.downloads ?? '—'}</span>
       </div>
-      {gid !== undefined && <p role="status">{t('submitted').replace('{gid}', gid)}</p>}
-      {!candidate.submittable && <p>{t('unsubmittable')}</p>}
-      {message !== '' && <p role="status">{message}</p>}
+      {gid !== undefined && <p role="status" className={css.candidateNote}>{t('submitted').replace('{gid}', gid)}</p>}
+      {!candidate.submittable && <p className={css.candidateNote}>{t('unsubmittable')}</p>}
+      {message !== '' && <p role="status" className={css.candidateNote}>{message}</p>}
     </li>
   )
 }
@@ -156,14 +166,15 @@ export function DownloaderPanel({ t, download }: { t: Translate; download: Downl
     setState({ kind: 'loading' })
     try {
       await refreshSubmissions()
-      if (refresh && lastExecutedKeyword.current === undefined) {
+      const executedKeyword = lastExecutedKeyword.current
+      if (refresh && executedKeyword === undefined) {
         const result = await download.refresh()
         if (!result.ok) { setState({ kind: 'error' }); return }
         setCandidates(result.value.candidates)
         setState({ kind: 'ready' })
       } else {
-        const result = refresh
-          ? await download.search(lastExecutedKeyword.current!)
+        const result = refresh && executedKeyword !== undefined
+          ? await download.search(executedKeyword)
           : await download.list()
         if (result.ok) {
           setCandidates(result.value)
@@ -199,69 +210,176 @@ export function DownloaderPanel({ t, download }: { t: Translate; download: Downl
   const ordered = order(candidates, sort)
   const pageCount = Math.max(1, Math.ceil(ordered.length / pageSize))
   const visible = ordered.slice((page - 1) * pageSize, page * pageSize)
+  const trimmedKeyword = keyword.trim()
+  const keywordFavorited = preferences.favorites.includes(trimmedKeyword)
   return (
-    <section style={{ padding: 24, color: 'var(--dsw-alias-label-primary)', background: 'var(--dsw-alias-bg-base)' }}>
-      <h1>{t('panel')}</h1>
-      <p style={{ color: 'var(--dsw-alias-label-secondary)' }}>{t('description')}</p>
-      <div ref={preferenceArea} onKeyDown={event => {
-        if (event.key === 'Escape') { setExpanded(false); preferenceButton.current?.focus() }
-      }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', margin: '12px 0' }}>
-        <input
-          aria-label={t('search')}
-          value={keyword}
-          placeholder={t('search')}
-          onChange={event => { setKeyword(event.target.value) }}
-          onKeyDown={event => { if (event.key === 'Enter') void runSearch() }}
-          style={{ padding: '6px 8px', minWidth: 220 }}
-        />
-        <button type="button" disabled={state.kind === 'loading'} onClick={() => { void runSearch() }}>{t('search')}</button>
-        <button type="button" disabled={state.kind === 'loading'} onClick={() => { void load(true) }}>{t('refresh')}</button>
-      <button ref={preferenceButton} type="button" aria-expanded={expanded} onClick={() => { setExpanded(value => !value) }}>{t('savedSearches')}</button>
-      <button type="button" disabled={!keyword.trim() || preferencesPending} aria-pressed={preferences.favorites.includes(keyword.trim())}
-        onClick={() => { void changePreferences(() => download.toggleFavorite(keyword.trim())) }}>{t(preferences.favorites.includes(keyword.trim()) ? 'unfavorite' : 'favorite')}</button>
+    <section className={css.panelRoot}>
+      <header className={css.panelHeader}>
+        <h1 className={css.panelTitle}>{t('panel')}</h1>
+        <p className={css.panelDescription}>{t('description')}</p>
+      </header>
+      <div
+        ref={preferenceArea}
+        className={css.preferenceArea}
+        onKeyDown={event => {
+          if (event.key === 'Escape') { setExpanded(false); preferenceButton.current?.focus() }
+        }}
+      >
+        <div className={css.toolbar}>
+          <Input
+            aria-label={t('search')}
+            value={keyword}
+            placeholder={t('search')}
+            className={cx(css.searchInput)}
+            onChange={event => { setKeyword(event.target.value) }}
+            onKeyDown={event => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) void runSearch()
+            }}
+          />
+          <Button variant="primary" size="sm" disabled={state.kind === 'loading'} onClick={() => { void runSearch() }}>
+            {t('search')}
+          </Button>
+          <Button variant="outline" size="sm" disabled={state.kind === 'loading'} onClick={() => { void load(true) }}>
+            {t('refresh')}
+          </Button>
+          <Button
+            ref={preferenceButton}
+            variant="outline"
+            size="sm"
+            aria-expanded={expanded}
+            onClick={() => { setExpanded(value => !value) }}
+          >
+            {t('savedSearches')}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!trimmedKeyword || preferencesPending}
+            aria-pressed={keywordFavorited}
+            onClick={() => { void changePreferences(() => download.toggleFavorite(trimmedKeyword)) }}
+          >
+            {t(keywordFavorited ? 'unfavorite' : 'favorite')}
+          </Button>
+        </div>
+        {expanded && (
+          <MenuSurface className={css.savedSearchesMenu}>
+            {(['favorites', 'history'] as const).map(group => (
+              <section key={group} aria-label={t(group === 'history' ? 'recent' : 'favorites')} className={css.savedSection}>
+                <h2 className={css.savedSectionTitle}>{t(group === 'history' ? 'recent' : 'favorites')}</h2>
+                {preferences[group].map(item => (
+                  <div key={item} className={css.savedItemRow}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={css.savedItemButton}
+                      onClick={() => { setKeyword(item); setExpanded(false) }}
+                    >
+                      {item}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={preferencesPending}
+                      aria-label={`${t(preferences.favorites.includes(item) ? 'unfavorite' : 'favorite')} ${item}`}
+                      onClick={() => { void changePreferences(() => download.toggleFavorite(item)) }}
+                    >
+                      {t(preferences.favorites.includes(item) ? 'unfavorite' : 'favorite')}
+                    </Button>
+                    {group === 'history' && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={preferencesPending}
+                        aria-label={`${t('deleteSearch')} ${item}`}
+                        onClick={() => { void changePreferences(() => download.deleteSearch(item)) }}
+                      >
+                        {t('deleteSearch')}
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </section>
+            ))}
+            {preferences.history.length === 0 && preferences.favorites.length === 0 && (
+              <p className={css.emptyHint}>{t('noSavedSearches')}</p>
+            )}
+            <div className={css.savedFooter}>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={preferencesPending || preferences.history.length === 0}
+                onClick={() => { void changePreferences(() => download.clearHistory()) }}
+              >
+                {t('clearHistory')}
+              </Button>
+            </div>
+          </MenuSurface>
+        )}
       </div>
-      {expanded && <div style={{ padding: 12, border: '1px solid var(--dsw-alias-border-l2)', maxHeight: 300, overflowY: 'auto' }}>
-        {(['favorites', 'history'] as const).map(group => <section key={group} aria-label={t(group === 'history' ? 'recent' : 'favorites')}>
-          <h2 style={{ fontSize: 'inherit', fontWeight: 500 }}>{t(group === 'history' ? 'recent' : 'favorites')}</h2>
-          {preferences[group].map(item => <div key={item} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            <button type="button" style={{ overflowWrap: 'anywhere' }} onClick={() => { setKeyword(item); setExpanded(false) }}>{item}</button>
-            <button type="button" disabled={preferencesPending} aria-label={`${t(preferences.favorites.includes(item) ? 'unfavorite' : 'favorite')} ${item}`}
-              onClick={() => { void changePreferences(() => download.toggleFavorite(item)) }}>{t(preferences.favorites.includes(item) ? 'unfavorite' : 'favorite')}</button>
-            {group === 'history' && <button type="button" disabled={preferencesPending} aria-label={`${t('deleteSearch')} ${item}`}
-              onClick={() => { void changePreferences(() => download.deleteSearch(item)) }}>{t('deleteSearch')}</button>}
-          </div>)}
-        </section>)}
-        {preferences.history.length === 0 && preferences.favorites.length === 0 && <p>{t('noSavedSearches')}</p>}
-        <button type="button" disabled={preferencesPending || preferences.history.length === 0} onClick={() => { void changePreferences(() => download.clearHistory()) }}>{t('clearHistory')}</button>
-      </div>}
-      </div>
-      {preferencesError && <div role="alert">{t('preferencesError')} <button type="button" disabled={preferencesPending} onClick={() => { void changePreferences(() => download.preferences()) }}>{t('retry')}</button></div>}
-      {state.kind === 'loading' && <p role="status">{t('loading')}</p>}
-      {state.kind === 'error' && <div role="alert"><p>{t('error')}</p><button type="button" onClick={() => { void load(true) }}>{t('retry')}</button></div>}
-      {(state.kind === 'ready' || candidates.length > 0) && (candidates.length === 0 ? <p>{t('empty')}</p> : (
-        <div>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 120px 70px 70px 70px', gap: 8, padding: '6px 4px', borderBottom: '1px solid var(--dsw-alias-border-l2)', fontSize: 12 }}>
+      {preferencesError && (
+        <div role="alert" className={cx(css.statusBanner, css.statusError, css.row)}>
+          <span>{t('preferencesError')}</span>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={preferencesPending}
+            onClick={() => { void changePreferences(() => download.preferences()) }}
+          >
+            {t('retry')}
+          </Button>
+        </div>
+      )}
+      {state.kind === 'loading' && <p role="status" className={css.statusBanner}>{t('loading')}</p>}
+      {state.kind === 'error' && (
+        <div role="alert" className={cx(css.statusBanner, css.statusError, css.row)}>
+          <p className={css.statusMessage}>{t('error')}</p>
+          <Button variant="outline" size="sm" onClick={() => { void load(true) }}>{t('retry')}</Button>
+        </div>
+      )}
+      {(state.kind === 'ready' || candidates.length > 0) && (candidates.length === 0 ? (
+        <p className={css.emptyHint}>{t('empty')}</p>
+      ) : (
+        <div className={css.candidateTable}>
+          <div className={css.candidateHeader}>
             {(['title', 'size', 'published', 'seeders', 'downloads'] as const).map(key => (
               <button
                 key={key}
                 type="button"
                 aria-pressed={sort.key === key}
                 onClick={() => { setSort(current => ({ key, descending: current.key === key ? !current.descending : true })) }}
-                style={{ background: 'none', border: 'none', padding: 0, textAlign: 'left', cursor: 'pointer', color: sort.key === key ? 'var(--dsw-alias-label-primary)' : 'var(--dsw-alias-label-secondary)', fontSize: 12 }}
-              >{t(key)}{sort.key === key ? (sort.descending ? ' ↓' : ' ↑') : ''}</button>
+                className={cx(css.sortButton, sort.key === key && css.sortButtonActive)}
+              >
+                {t(key)}{sort.key === key ? (sort.descending ? ' ↓' : ' ↑') : ''}
+              </button>
             ))}
           </div>
-          <ul style={{ listStyle: 'none', padding: 0, margin: 0, maxHeight: 420, overflowY: 'auto' }}>
-            {visible.map(candidate => <CandidateRow key={candidate.id} candidate={candidate} t={t} download={download}
-              gid={submittedKeys.has(candidate.dedupeKey) ? submittedGids.get(candidate.dedupeKey) : undefined}
-              selected={selectedId === candidate.id} select={() => { setSelectedId(candidate.id) }}
-              refreshSubmissions={refreshSubmissions} />)}
+          <ul className={css.candidateList}>
+            {visible.map(candidate => (
+              <CandidateRow
+                key={candidate.id}
+                candidate={candidate}
+                t={t}
+                download={download}
+                gid={submittedKeys.has(candidate.dedupeKey) ? submittedGids.get(candidate.dedupeKey) : undefined}
+                selected={selectedId === candidate.id}
+                select={() => { setSelectedId(candidate.id) }}
+                refreshSubmissions={refreshSubmissions}
+              />
+            ))}
           </ul>
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8 }}>
-            <button type="button" disabled={page <= 1} onClick={() => { setPage(value => Math.max(1, value - 1)) }}>‹</button>
-            <span aria-live="polite">{page} / {pageCount}</span>
-            <button type="button" disabled={page >= pageCount} onClick={() => { setPage(value => Math.min(pageCount, value + 1)) }}>›</button>
+          <div className={css.pagination}>
+            <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => { setPage(value => Math.max(1, value - 1)) }}>
+              ‹
+            </Button>
+            <span aria-live="polite" className={css.pageIndicator}>{page} / {pageCount}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={page >= pageCount}
+              onClick={() => { setPage(value => Math.min(pageCount, value + 1)) }}
+            >
+              ›
+            </Button>
           </div>
         </div>
       ))}

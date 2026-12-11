@@ -81,12 +81,13 @@ setup_local_node_modules() {
   ln -sfn "$HARNESS_DIR/packages/client/locale" "$nm/@deepseek-ai/dsh-client-locale"
   ln -sfn "$HARNESS_DIR/packages/client/ui-layout" "$nm/@deepseek-ai/dsh-client-ui-layout"
   ln -sfn "$HARNESS_DIR/packages/client/ui-plugin-manager" "$nm/@deepseek-ai/dsh-client-ui-plugin-manager"
+  ln -sfn "$HARNESS_DIR/packages/client/ui-primitives" "$nm/@deepseek-ai/dsh-client-ui-primitives"
   ln -sfn "$HARNESS_DIR/packages/client/ui-renderer" "$nm/@deepseek-ai/dsh-client-ui-renderer"
   ln -sfn "$HARNESS_DIR/packages/client/ui-sidebar" "$nm/@deepseek-ai/dsh-client-ui-sidebar"
   ln -sfn "$HARNESS_DIR/packages/client/ui-slots" "$nm/@deepseek-ai/dsh-client-ui-slots"
   ln -sfn "$REPO_ROOT" "$nm/@deepseek-ai/dsh-experimental-downloader"
 
-  for pkg in zod fast-xml-parser react react-dom tsdown @types/node @types/react @types/react-dom vitest jsdom @testing-library/react @testing-library/dom @vitest/coverage-v8; do
+  for pkg in zod fast-xml-parser react react-dom clsx tsdown @types/node @types/react @types/react-dom vitest jsdom @testing-library/react @testing-library/dom @vitest/coverage-v8; do
     link_pnpm_pkg "$pkg" "$nm/$pkg" || echo "build-bundle: warning: could not locate $pkg in $HARNESS_DIR/node_modules" >&2
   done
 
@@ -125,7 +126,7 @@ rm -f \
 cp -R "$REPO_ROOT/locale/." "$REPO_ROOT/bundle/locale/"
 cp "$REPO_ROOT/cordis.patch.yml" "$REPO_ROOT/bundle/cordis.patch.yml"
 
-echo "build-bundle: auditing external imports in bundle/lib/*.js (Node entries and shared chunks)"
+echo "build-bundle: auditing external imports in bundle/lib/*.js (Host, Typert, and Client)"
 HARNESS_DIR="$HARNESS_DIR" node --input-type=module -e '
   import fs from "node:fs";
   import path from "node:path";
@@ -134,23 +135,37 @@ HARNESS_DIR="$HARNESS_DIR" node --input-type=module -e '
   const ts = require(`${process.env.HARNESS_DIR}/node_modules/typescript`);
   const libDir = "bundle/lib";
   const jsFiles = fs.readdirSync(libDir)
-    .filter(name => name.endsWith(".js") && name !== "client.js")
+    .filter(name => name.endsWith(".js"))
+    .sort()
     .map(name => path.join(libDir, name));
+  const clientAllowed = new Set([
+    "react",
+    "react/jsx-runtime",
+    "react-dom",
+    "react-dom/client",
+    "zod",
+    "@deepseek-ai/dsh-client-ui-primitives",
+  ]);
   for (const file of jsFiles) {
-    const allowed = file === path.join(libDir, "index.js")
-      ? new Set(["@deepseek-ai/cordis"])
-      : new Set();
+    const isClient = file === path.join(libDir, "client.js");
+    const allowed = isClient
+      ? clientAllowed
+      : file === path.join(libDir, "index.js")
+        ? new Set(["@deepseek-ai/cordis"])
+        : new Set();
     const code = fs.readFileSync(file, "utf8");
     const { importedFiles } = ts.preProcessFile(code, true, true);
     const disallowed = importedFiles
       .map(entry => entry.fileName)
-      .filter(spec => !spec.startsWith("node:") && !spec.startsWith("./") && !allowed.has(spec));
+      .filter(spec => isClient
+        ? !allowed.has(spec)
+        : !spec.startsWith("node:") && !spec.startsWith("./") && !allowed.has(spec));
     if (disallowed.length > 0) {
       console.error(`Disallowed external imports in ${file}:`, [...new Set(disallowed)]);
       process.exit(1);
     }
   }
-  console.log(`Host/Typert bundle import audit passed (${jsFiles.length} files checked).`);
+  console.log(`Bundle import audit passed (${jsFiles.length} files checked, including client.js).`);
 '
 
 echo "build-bundle: bundle working-tree changes"
