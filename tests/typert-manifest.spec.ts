@@ -54,6 +54,7 @@ describe('bundle/lib/typert.* standalone artifacts', () => {
       } else {
         expect(inv.result.jsonSchema).toBeTruthy()
         expect('$schema' in inv.result.jsonSchema).toBe(false)
+        assertOpenObjectSchemas(inv.result.jsonSchema)
       }
     }
 
@@ -62,3 +63,19 @@ describe('bundle/lib/typert.* standalone artifacts', () => {
     expect(clientMethods).toEqual(declaredMethods)
   })
 })
+
+function assertOpenObjectSchemas(node: unknown): void {
+  if (Array.isArray(node)) {
+    for (const item of node) assertOpenObjectSchemas(item)
+    return
+  }
+  if (typeof node !== 'object' || node === null) return
+  const record = node as Record<string, unknown>
+  expect('readOnly' in record).toBe(false)
+  if (record.type === 'object') {
+    expect(record.additionalProperties).toBe(true)
+  }
+  for (const value of Object.values(record)) {
+    assertOpenObjectSchemas(value)
+  }
+}

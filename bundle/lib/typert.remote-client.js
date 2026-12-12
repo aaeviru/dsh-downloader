@@ -51,18 +51,16 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"type": "object",
 					"properties": {
 						"history": {
-							"readOnly": true,
 							"type": "array",
 							"items": { "type": "string" }
 						},
 						"favorites": {
-							"readOnly": true,
 							"type": "array",
 							"items": { "type": "string" }
 						}
 					},
 					"required": ["history", "favorites"],
-					"additionalProperties": false
+					"additionalProperties": true
 				}
 			},
 			sourceLocation: {
@@ -101,18 +99,16 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"type": "object",
 					"properties": {
 						"history": {
-							"readOnly": true,
 							"type": "array",
 							"items": { "type": "string" }
 						},
 						"favorites": {
-							"readOnly": true,
 							"type": "array",
 							"items": { "type": "string" }
 						}
 					},
 					"required": ["history", "favorites"],
-					"additionalProperties": false
+					"additionalProperties": true
 				}
 			},
 			sourceLocation: {
@@ -136,56 +132,31 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"items": {
 						"type": "object",
 						"properties": {
-							"id": {
-								"readOnly": true,
-								"type": "string"
-							},
-							"sourceId": {
-								"readOnly": true,
-								"type": "string"
-							},
-							"title": {
-								"readOnly": true,
-								"type": "string"
-							},
-							"publishedAt": {
-								"readOnly": true,
-								"anyOf": [{
-									"type": "null",
-									"const": null
-								}, { "type": "string" }]
-							},
-							"infoHash": {
-								"readOnly": true,
-								"anyOf": [{
-									"type": "null",
-									"const": null
-								}, { "type": "string" }]
-							},
-							"magnetUri": {
-								"readOnly": true,
-								"anyOf": [{
-									"type": "null",
-									"const": null
-								}, { "type": "string" }]
-							},
-							"torrentUrl": {
-								"readOnly": true,
-								"anyOf": [{
-									"type": "null",
-									"const": null
-								}, { "type": "string" }]
-							},
-							"sizeBytes": {
-								"readOnly": true,
-								"anyOf": [{
-									"type": "null",
-									"const": null
-								}, { "type": "number" }]
-							},
+							"id": { "type": "string" },
+							"sourceId": { "type": "string" },
+							"title": { "type": "string" },
+							"publishedAt": { "anyOf": [{
+								"type": "null",
+								"const": null
+							}, { "type": "string" }] },
+							"infoHash": { "anyOf": [{
+								"type": "null",
+								"const": null
+							}, { "type": "string" }] },
+							"magnetUri": { "anyOf": [{
+								"type": "null",
+								"const": null
+							}, { "type": "string" }] },
+							"torrentUrl": { "anyOf": [{
+								"type": "null",
+								"const": null
+							}, { "type": "string" }] },
+							"sizeBytes": { "anyOf": [{
+								"type": "null",
+								"const": null
+							}, { "type": "number" }] },
 							"seeders": {
 								"description": "Swarm seeders when the feed reports them.",
-								"readOnly": true,
 								"anyOf": [{
 									"type": "null",
 									"const": null
@@ -193,7 +164,6 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 							},
 							"leechers": {
 								"description": "Swarm leechers when the feed reports them.",
-								"readOnly": true,
 								"anyOf": [{
 									"type": "null",
 									"const": null
@@ -201,24 +171,14 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 							},
 							"downloads": {
 								"description": "Completed downloads when the feed reports them.",
-								"readOnly": true,
 								"anyOf": [{
 									"type": "null",
 									"const": null
 								}, { "type": "number" }]
 							},
-							"sourceUrl": {
-								"readOnly": true,
-								"type": "string"
-							},
-							"submittable": {
-								"readOnly": true,
-								"type": "boolean"
-							},
-							"dedupeKey": {
-								"readOnly": true,
-								"type": "string"
-							}
+							"sourceUrl": { "type": "string" },
+							"submittable": { "type": "boolean" },
+							"dedupeKey": { "type": "string" }
 						},
 						"required": [
 							"id",
@@ -233,7 +193,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 							"submittable",
 							"dedupeKey"
 						],
-						"additionalProperties": false
+						"additionalProperties": true
 					}
 				}
 			},
@@ -257,18 +217,16 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"type": "object",
 					"properties": {
 						"history": {
-							"readOnly": true,
 							"type": "array",
 							"items": { "type": "string" }
 						},
 						"favorites": {
-							"readOnly": true,
 							"type": "array",
 							"items": { "type": "string" }
 						}
 					},
 					"required": ["history", "favorites"],
-					"additionalProperties": false
+					"additionalProperties": true
 				}
 			},
 			sourceLocation: {
@@ -307,18 +265,16 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"type": "object",
 					"properties": {
 						"history": {
-							"readOnly": true,
 							"type": "array",
 							"items": { "type": "string" }
 						},
 						"favorites": {
-							"readOnly": true,
 							"type": "array",
 							"items": { "type": "string" }
 						}
 					},
 					"required": ["history", "favorites"],
-					"additionalProperties": false
+					"additionalProperties": true
 				}
 			},
 			sourceLocation: {
@@ -341,61 +297,35 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"type": "object",
 					"properties": {
 						"candidates": {
-							"readOnly": true,
 							"type": "array",
 							"items": {
 								"type": "object",
 								"properties": {
-									"id": {
-										"readOnly": true,
-										"type": "string"
-									},
-									"sourceId": {
-										"readOnly": true,
-										"type": "string"
-									},
-									"title": {
-										"readOnly": true,
-										"type": "string"
-									},
-									"publishedAt": {
-										"readOnly": true,
-										"anyOf": [{
-											"type": "null",
-											"const": null
-										}, { "type": "string" }]
-									},
-									"infoHash": {
-										"readOnly": true,
-										"anyOf": [{
-											"type": "null",
-											"const": null
-										}, { "type": "string" }]
-									},
-									"magnetUri": {
-										"readOnly": true,
-										"anyOf": [{
-											"type": "null",
-											"const": null
-										}, { "type": "string" }]
-									},
-									"torrentUrl": {
-										"readOnly": true,
-										"anyOf": [{
-											"type": "null",
-											"const": null
-										}, { "type": "string" }]
-									},
-									"sizeBytes": {
-										"readOnly": true,
-										"anyOf": [{
-											"type": "null",
-											"const": null
-										}, { "type": "number" }]
-									},
+									"id": { "type": "string" },
+									"sourceId": { "type": "string" },
+									"title": { "type": "string" },
+									"publishedAt": { "anyOf": [{
+										"type": "null",
+										"const": null
+									}, { "type": "string" }] },
+									"infoHash": { "anyOf": [{
+										"type": "null",
+										"const": null
+									}, { "type": "string" }] },
+									"magnetUri": { "anyOf": [{
+										"type": "null",
+										"const": null
+									}, { "type": "string" }] },
+									"torrentUrl": { "anyOf": [{
+										"type": "null",
+										"const": null
+									}, { "type": "string" }] },
+									"sizeBytes": { "anyOf": [{
+										"type": "null",
+										"const": null
+									}, { "type": "number" }] },
 									"seeders": {
 										"description": "Swarm seeders when the feed reports them.",
-										"readOnly": true,
 										"anyOf": [{
 											"type": "null",
 											"const": null
@@ -403,7 +333,6 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 									},
 									"leechers": {
 										"description": "Swarm leechers when the feed reports them.",
-										"readOnly": true,
 										"anyOf": [{
 											"type": "null",
 											"const": null
@@ -411,24 +340,14 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 									},
 									"downloads": {
 										"description": "Completed downloads when the feed reports them.",
-										"readOnly": true,
 										"anyOf": [{
 											"type": "null",
 											"const": null
 										}, { "type": "number" }]
 									},
-									"sourceUrl": {
-										"readOnly": true,
-										"type": "string"
-									},
-									"submittable": {
-										"readOnly": true,
-										"type": "boolean"
-									},
-									"dedupeKey": {
-										"readOnly": true,
-										"type": "string"
-									}
+									"sourceUrl": { "type": "string" },
+									"submittable": { "type": "boolean" },
+									"dedupeKey": { "type": "string" }
 								},
 								"required": [
 									"id",
@@ -443,21 +362,12 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 									"submittable",
 									"dedupeKey"
 								],
-								"additionalProperties": false
+								"additionalProperties": true
 							}
 						},
-						"discovered": {
-							"readOnly": true,
-							"type": "number"
-						},
-						"known": {
-							"readOnly": true,
-							"type": "number"
-						},
-						"unsubmittable": {
-							"readOnly": true,
-							"type": "number"
-						}
+						"discovered": { "type": "number" },
+						"known": { "type": "number" },
+						"unsubmittable": { "type": "number" }
 					},
 					"required": [
 						"candidates",
@@ -465,7 +375,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 						"known",
 						"unsubmittable"
 					],
-					"additionalProperties": false
+					"additionalProperties": true
 				}
 			},
 			sourceLocation: {
@@ -539,56 +449,31 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"items": {
 						"type": "object",
 						"properties": {
-							"id": {
-								"readOnly": true,
-								"type": "string"
-							},
-							"sourceId": {
-								"readOnly": true,
-								"type": "string"
-							},
-							"title": {
-								"readOnly": true,
-								"type": "string"
-							},
-							"publishedAt": {
-								"readOnly": true,
-								"anyOf": [{
-									"type": "null",
-									"const": null
-								}, { "type": "string" }]
-							},
-							"infoHash": {
-								"readOnly": true,
-								"anyOf": [{
-									"type": "null",
-									"const": null
-								}, { "type": "string" }]
-							},
-							"magnetUri": {
-								"readOnly": true,
-								"anyOf": [{
-									"type": "null",
-									"const": null
-								}, { "type": "string" }]
-							},
-							"torrentUrl": {
-								"readOnly": true,
-								"anyOf": [{
-									"type": "null",
-									"const": null
-								}, { "type": "string" }]
-							},
-							"sizeBytes": {
-								"readOnly": true,
-								"anyOf": [{
-									"type": "null",
-									"const": null
-								}, { "type": "number" }]
-							},
+							"id": { "type": "string" },
+							"sourceId": { "type": "string" },
+							"title": { "type": "string" },
+							"publishedAt": { "anyOf": [{
+								"type": "null",
+								"const": null
+							}, { "type": "string" }] },
+							"infoHash": { "anyOf": [{
+								"type": "null",
+								"const": null
+							}, { "type": "string" }] },
+							"magnetUri": { "anyOf": [{
+								"type": "null",
+								"const": null
+							}, { "type": "string" }] },
+							"torrentUrl": { "anyOf": [{
+								"type": "null",
+								"const": null
+							}, { "type": "string" }] },
+							"sizeBytes": { "anyOf": [{
+								"type": "null",
+								"const": null
+							}, { "type": "number" }] },
 							"seeders": {
 								"description": "Swarm seeders when the feed reports them.",
-								"readOnly": true,
 								"anyOf": [{
 									"type": "null",
 									"const": null
@@ -596,7 +481,6 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 							},
 							"leechers": {
 								"description": "Swarm leechers when the feed reports them.",
-								"readOnly": true,
 								"anyOf": [{
 									"type": "null",
 									"const": null
@@ -604,24 +488,14 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 							},
 							"downloads": {
 								"description": "Completed downloads when the feed reports them.",
-								"readOnly": true,
 								"anyOf": [{
 									"type": "null",
 									"const": null
 								}, { "type": "number" }]
 							},
-							"sourceUrl": {
-								"readOnly": true,
-								"type": "string"
-							},
-							"submittable": {
-								"readOnly": true,
-								"type": "boolean"
-							},
-							"dedupeKey": {
-								"readOnly": true,
-								"type": "string"
-							}
+							"sourceUrl": { "type": "string" },
+							"submittable": { "type": "boolean" },
+							"dedupeKey": { "type": "string" }
 						},
 						"required": [
 							"id",
@@ -636,7 +510,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 							"submittable",
 							"dedupeKey"
 						],
-						"additionalProperties": false
+						"additionalProperties": true
 					}
 				}
 			},
@@ -659,11 +533,9 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"type": "object",
 					"properties": {
 						"source": {
-							"readOnly": true,
 							"type": "object",
 							"properties": {
 								"kind": {
-									"readOnly": true,
 									"type": "string",
 									"enum": [
 										"unknown",
@@ -672,38 +544,26 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 									]
 								},
 								"categories": {
-									"readOnly": true,
 									"type": "array",
 									"items": {
 										"type": "object",
 										"properties": {
-											"code": {
-												"readOnly": true,
-												"type": "string"
-											},
-											"label": {
-												"readOnly": true,
-												"type": "string"
-											}
+											"code": { "type": "string" },
+											"label": { "type": "string" }
 										},
 										"required": ["code", "label"],
-										"additionalProperties": false
+										"additionalProperties": true
 									}
 								}
 							},
 							"required": ["kind", "categories"],
-							"additionalProperties": false
+							"additionalProperties": true
 						},
 						"effective": {
-							"readOnly": true,
 							"type": "object",
 							"properties": {
-								"endpoint": {
-									"readOnly": true,
-									"type": "string"
-								},
+								"endpoint": { "type": "string" },
 								"qualityFilter": {
-									"readOnly": true,
 									"type": "string",
 									"enum": [
 										"0",
@@ -712,7 +572,6 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 									]
 								},
 								"category": {
-									"readOnly": true,
 									"type": "string",
 									"enum": [
 										"0_0",
@@ -733,11 +592,11 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 								"qualityFilter",
 								"category"
 							],
-							"additionalProperties": false
+							"additionalProperties": true
 						}
 					},
 					"required": ["source", "effective"],
-					"additionalProperties": false
+					"additionalProperties": true
 				}
 			},
 			sourceLocation: {
@@ -776,7 +635,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"type": "object",
 					"properties": { "state": { "type": "string" } },
 					"required": ["state"],
-					"additionalProperties": false
+					"additionalProperties": true
 				}
 			},
 			sourceLocation: {
@@ -800,21 +659,12 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"items": {
 						"type": "object",
 						"properties": {
-							"key": {
-								"readOnly": true,
-								"type": "string"
-							},
-							"gid": {
-								"readOnly": true,
-								"type": "string"
-							},
-							"endpoint": {
-								"readOnly": true,
-								"type": "string"
-							}
+							"key": { "type": "string" },
+							"gid": { "type": "string" },
+							"endpoint": { "type": "string" }
 						},
 						"required": ["key", "gid"],
-						"additionalProperties": false
+						"additionalProperties": true
 					}
 				}
 			},
@@ -852,27 +702,21 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"type": "object",
 					"properties": {
 						"ok": {
-							"readOnly": true,
 							"type": "boolean",
 							"const": true
 						},
-						"version": {
-							"readOnly": true,
-							"type": "string"
-						}
+						"version": { "type": "string" }
 					},
 					"required": ["ok", "version"],
-					"additionalProperties": false
+					"additionalProperties": true
 				}, {
 					"type": "object",
 					"properties": {
 						"ok": {
-							"readOnly": true,
 							"type": "boolean",
 							"const": false
 						},
 						"reason": {
-							"readOnly": true,
 							"type": "string",
 							"enum": [
 								"protocol",
@@ -884,7 +728,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 						}
 					},
 					"required": ["ok", "reason"],
-					"additionalProperties": false
+					"additionalProperties": true
 				}] }
 			},
 			sourceLocation: {
@@ -923,18 +767,16 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 					"type": "object",
 					"properties": {
 						"history": {
-							"readOnly": true,
 							"type": "array",
 							"items": { "type": "string" }
 						},
 						"favorites": {
-							"readOnly": true,
 							"type": "array",
 							"items": { "type": "string" }
 						}
 					},
 					"required": ["history", "favorites"],
-					"additionalProperties": false
+					"additionalProperties": true
 				}
 			},
 			sourceLocation: {

@@ -28,9 +28,22 @@ function schemaExportOf(schema: z.ZodType, context: string): string {
   return exportName
 }
 
+function normalizeJsonSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(normalizeJsonSchema)
+  if (typeof value !== 'object' || value === null) return value
+  const normalized: Record<string, unknown> = {}
+  for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+    if (key === '$schema' || key === 'readOnly') continue
+    normalized[key] = normalizeJsonSchema(entry)
+  }
+  if (normalized.type === 'object' && normalized.additionalProperties === undefined) {
+    normalized.additionalProperties = true
+  }
+  return normalized
+}
+
 function toJsonSchema(schema: z.ZodType): Record<string, unknown> {
-  const { $schema: _ignored, ...jsonSchema } = z.toJSONSchema(schema, { unrepresentable: 'any' }) as Record<string, unknown>
-  return jsonSchema
+  return normalizeJsonSchema(z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' })) as Record<string, unknown>
 }
 
 const METHODS: readonly (readonly [string, RemoteMethodContract])[] = Object.entries(DOWNLOAD_REMOTE_CONTRACT)
