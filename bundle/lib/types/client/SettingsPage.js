@@ -1,6 +1,6 @@
 import { jsxs as _jsxs, jsx as _jsx } from "react/jsx-runtime";
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { QUALITY_FILTERS } from "../catalog.js";
+import { ENDPOINT_PATTERN, QUALITY_FILTERS } from "../catalog.js";
 import { Button, Input, MenuSurface, cx } from "./ui/primitives.js";
 import css from './ui/styles.module.css';
 /** Prefer accepted fields, falling back to the resolved legacy feed settings. */
@@ -46,7 +46,7 @@ export function SettingsPage({ view, form, t, download }) {
         if (info && touched.current.size === 0)
             setDraft(readDraft(form?.state.value, info));
     }, [form?.state.value, info]);
-    const valid = /^https?:\/\/[^@/?#\s]+(?:\/[^\s]*)?$/.test(draft.endpoint);
+    const valid = ENDPOINT_PATTERN.test(draft.endpoint);
     const editable = form?.state.status === 'ready' && form.state.writable;
     const sourceControlsDisabled = !editable || saving || info?.source.kind !== 'sukebei';
     const categoryMenuOpen = categoryOpen && !sourceControlsDisabled;

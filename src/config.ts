@@ -1,6 +1,6 @@
 /** Downloader mount settings shared by the plugin entry and the Remote service. */
 import type { Volatile } from '@deepseek-ai/cordis'
-import { QUALITY_FILTERS, CATEGORY_CODES } from './catalog.ts'
+import { QUALITY_FILTERS, CATEGORY_CODES, ENDPOINT_PATTERN } from './catalog.ts'
 import type { QualityFilter, CategoryCode } from './catalog.ts'
 import z from '@deepseek-ai/schemastery'
 
@@ -24,7 +24,7 @@ export interface Config {
 
 /** Parse mount settings and supply defaults for omitted fields. */
 export const Config = z.object({
-  endpoint: z.string().pattern(/^https?:\/\/[^@/?#\s]+(?:\/[^\s]*)?$/).default('http://10.0.0.7:8082/jsonrpc').volatile(),
+  endpoint: z.string().pattern(ENDPOINT_PATTERN).default('http://10.0.0.7:8082/jsonrpc').volatile(),
   qualityFilter: z.union(QUALITY_FILTERS).volatile(),
   category: z.union(CATEGORY_CODES).volatile(),
   tokenRef: z.string().default('ARIA2_TOKEN'),

@@ -27,6 +27,7 @@ const namespace = (list: DownloadNamespace['list'], add?: DownloadNamespace['add
   list,
   submissions: async () => ({ ok: true, value: [] }),
   resubmit: vi.fn(),
+  status: vi.fn(),
   search: list,
   refresh: async () => ({ ok: true, value: { candidates: [], discovered: 0, known: 0, unsubmittable: 0 } }),
   add: add ?? (async () => ({ ok: true, value: { gid: 'g1' } })),
@@ -166,6 +167,7 @@ it('B6 refreshed rows submit only the clicked candidate and retain persisted ded
 
     submissions: async () => ({ ok: true, value: service.submissions() }),
     resubmit: async id => ({ ok: true, value: await service.resubmit(id) }),
+    status: async gid => ({ ok: true, value: await service.status(gid) }),
     list: async () => ({ ok: true, value: await service.listCandidates() }),
     search: async keyword => ({ ok: true, value: await service.search(keyword) }),
     refresh: async () => ({ ok: true, value: await service.refresh() }),

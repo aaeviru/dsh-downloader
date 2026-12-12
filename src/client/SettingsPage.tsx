@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import type { PluginConfigViewProps } from '@deepseek-ai/dsh-client-ui-plugin-manager/client'
-import { QUALITY_FILTERS } from '../catalog.ts'
+import { ENDPOINT_PATTERN, QUALITY_FILTERS } from '../catalog.ts'
 import type { SettingsInfo } from '../types.ts'
 import type { DownloaderKey } from './locales.ts'
 import type { DownloadNamespace } from './namespace.ts'
@@ -49,7 +49,7 @@ export function SettingsPage({ view, form, t, download }: PluginConfigViewProps 
     if (info && touched.current.size === 0) setDraft(readDraft(form?.state.value, info))
   }, [form?.state.value, info])
 
-  const valid = /^https?:\/\/[^@/?#\s]+(?:\/[^\s]*)?$/.test(draft.endpoint)
+  const valid = ENDPOINT_PATTERN.test(draft.endpoint)
   const editable = form?.state.status === 'ready' && form.state.writable
   const sourceControlsDisabled = !editable || saving || info?.source.kind !== 'sukebei'
   const categoryMenuOpen = categoryOpen && !sourceControlsDisabled

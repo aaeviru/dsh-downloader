@@ -25,7 +25,7 @@ it('registers localized seats with disposers and renders both icon states', () =
     toggleFavorite: async () => ({ ok: true, value }), deleteSearch: async () => ({ ok: true, value }), clearHistory: async () => ({ ok: true, value }),
     list: async () => ({ ok: true, value: [] }), search: async () => ({ ok: true, value: [] }), submissions: async () => ({ ok: true, value: [] }),
     settingsInfo: vi.fn(), testConnection: vi.fn(),
-    add: vi.fn(), resubmit: vi.fn(), refresh: vi.fn(),
+    add: vi.fn(), resubmit: vi.fn(), status: vi.fn(), refresh: vi.fn(),
   }
   mountDownloader(ctx, download)
   expect(ctx.locale.register).toHaveBeenCalledWith('downloader', { en, zh })

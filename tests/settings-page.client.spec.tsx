@@ -20,7 +20,7 @@ function fixture(kind: SourceKind = 'sukebei') {
     settingsInfo: vi.fn(async () => ({ ok: true as const, value: { source: { kind, categories: SUKEBEI_CATEGORIES }, effective: value } })),
     testConnection: vi.fn(async () => ({ ok: true as const, value: { ok: true as const, version: '1.36.0' } })),
     preferences: vi.fn(), recordSearch: vi.fn(), toggleFavorite: vi.fn(), deleteSearch: vi.fn(), clearHistory: vi.fn(),
-    list: vi.fn(), search: vi.fn(), refresh: vi.fn(), submissions: vi.fn(), resubmit: vi.fn(), add: vi.fn(),
+    list: vi.fn(), search: vi.fn(), refresh: vi.fn(), submissions: vi.fn(), resubmit: vi.fn(), status: vi.fn(), add: vi.fn(),
   }
   return { form, download, t }
 }

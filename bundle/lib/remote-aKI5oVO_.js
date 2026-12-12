@@ -19012,4 +19012,113 @@ var ResultValue = class {
 	}
 };
 //#endregion
-export { literal as a, string$1 as c, boolean$1 as i, union as l, external_exports as n, number$1 as o, array as r, object as s, createTypertRemoteInfo as t };
+//#region src/catalog.ts
+/** Supported quality filters. */
+const QUALITY_FILTERS = [
+	"0",
+	"1",
+	"2"
+];
+/** Supported Sukebei category codes. */
+const SUKEBEI_CODES = [
+	"0_0",
+	"1_0",
+	"1_1",
+	"1_2",
+	"1_3",
+	"1_4",
+	"1_5",
+	"2_0",
+	"2_1",
+	"2_2"
+];
+SUKEBEI_CODES.map((code) => ({
+	code,
+	label: `category.${code}`
+}));
+//#endregion
+//#region src/contracts/remote.ts
+/** Single Zod v4 contract for the `download` Typert Remote namespace. */
+/** Reusable string parameter schema for Remote methods. */
+const StringParamSchema = string$1();
+/** Wire schema for one discovered download candidate. */
+const CandidateSchema = object({
+	id: string$1().readonly(),
+	sourceId: string$1().readonly(),
+	title: string$1().readonly(),
+	publishedAt: union([literal(null), string$1()]).readonly(),
+	infoHash: union([literal(null), string$1()]).readonly(),
+	magnetUri: union([literal(null), string$1()]).readonly(),
+	torrentUrl: union([literal(null), string$1()]).readonly(),
+	sizeBytes: union([literal(null), number$1()]).readonly(),
+	seeders: union([literal(null), number$1()]).readonly().optional().describe("Swarm seeders when the feed reports them."),
+	leechers: union([literal(null), number$1()]).readonly().optional().describe("Swarm leechers when the feed reports them."),
+	downloads: union([literal(null), number$1()]).readonly().optional().describe("Completed downloads when the feed reports them."),
+	sourceUrl: string$1().readonly(),
+	submittable: boolean$1().readonly(),
+	dedupeKey: string$1().readonly()
+});
+/** Wire schema for an array of candidates. */
+const CandidateListSchema = array(CandidateSchema);
+/** Wire schema for committed search preferences. */
+const PreferencesSchema = object({
+	history: array(string$1()).readonly(),
+	favorites: array(string$1()).readonly()
+});
+/** Wire schema for a candidate submission outcome. */
+const SubmitResultSchema = union([
+	object({ gid: string$1().readonly() }),
+	object({ alreadySubmitted: string$1().readonly() }),
+	object({ alreadySubmitting: literal(true).readonly() }),
+	object({ unsubmittable: literal(true).readonly() })
+]);
+/** Wire schema for a candidate refresh result. */
+const RefreshResultSchema = object({
+	candidates: array(CandidateSchema).readonly(),
+	discovered: number$1().readonly(),
+	known: number$1().readonly(),
+	unsubmittable: number$1().readonly()
+});
+/** Wire schema for non-secret settings metadata and effective values. */
+const SettingsInfoSchema = object({
+	source: object({
+		kind: _enum([
+			"unknown",
+			"sukebei",
+			"nyaa"
+		]).readonly(),
+		categories: array(object({
+			code: string$1().readonly(),
+			label: string$1().readonly()
+		})).readonly()
+	}).readonly(),
+	effective: object({
+		endpoint: string$1().readonly(),
+		qualityFilter: _enum(QUALITY_FILTERS).readonly(),
+		category: _enum(SUKEBEI_CODES).readonly()
+	}).readonly()
+});
+/** Wire schema for an aria2 download status response. */
+const StatusResultSchema = object({ state: string$1() });
+/** Wire schema for recorded submissions. */
+const SubmissionsSchema = array(object({
+	key: string$1().readonly(),
+	gid: string$1().readonly(),
+	endpoint: string$1().readonly().optional()
+}));
+/** Wire schema for a staged aria2 connection probe result. */
+const TestConnectionResultSchema = union([object({
+	ok: literal(true).readonly(),
+	version: string$1().readonly()
+}), object({
+	ok: literal(false).readonly(),
+	reason: _enum([
+		"protocol",
+		"timeout",
+		"invalid",
+		"auth",
+		"unreachable"
+	]).readonly()
+})]);
+//#endregion
+export { StatusResultSchema as a, SubmitResultSchema as c, external_exports as d, SettingsInfoSchema as i, TestConnectionResultSchema as l, PreferencesSchema as n, StringParamSchema as o, RefreshResultSchema as r, SubmissionsSchema as s, CandidateListSchema as t, createTypertRemoteInfo as u };
