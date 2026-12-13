@@ -20,3 +20,5 @@ export interface EffectiveSettings {
 export const SUKEBEI_CATEGORIES: readonly CategoryOption[] = SUKEBEI_CODES.map(code => ({ code, label: `category.${code}` }))
 /** Config schema category choices. */
 export const CATEGORY_CODES: readonly CategoryCode[] = SUKEBEI_CODES
+/** HTTP(S) endpoint without userinfo. */
+export const ENDPOINT_PATTERN = /^https?:\/\/[^@/?#\s]+(?:\/[^\s]*)?$/

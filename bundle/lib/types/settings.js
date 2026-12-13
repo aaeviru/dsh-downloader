@@ -1,4 +1,4 @@
-import { QUALITY_FILTERS, SUKEBEI_CODES, SUKEBEI_CATEGORIES } from "./catalog.js";
+import { ENDPOINT_PATTERN, QUALITY_FILTERS, SUKEBEI_CODES, SUKEBEI_CATEGORIES } from "./catalog.js";
 import { Aria2AuthError, Aria2TimeoutError, Aria2ProtocolError } from "./aria2.js";
 /** Identify a feed provider by hostname; malformed URLs are unknown. */
 export function sourceKind(feedUrl) {
@@ -20,7 +20,7 @@ export function categoriesFor(kind) {
 }
 /** Validate an HTTP(S) endpoint without userinfo, matching the Config pattern. */
 export function isValidEndpoint(value) {
-    return /^https?:\/\/[^@/?#\s]+(?:\/[^\s]*)?$/.test(value);
+    return ENDPOINT_PATTERN.test(value);
 }
 /** Resolve explicit valid filters, then legacy URL values, then defaults. */
 export function resolveSettings(input) {

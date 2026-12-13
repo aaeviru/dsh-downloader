@@ -1,114 +1,5 @@
-import { a as literal, c as string, i as boolean, l as union, n as external_exports, o as number, r as array, s as object, t as createTypertRemoteInfo } from "./remote-info-D79F28Fp.js";
+import { a as StatusResultSchema, c as SubmitResultSchema, d as external_exports, i as SettingsInfoSchema, l as TestConnectionResultSchema, n as PreferencesSchema, o as StringParamSchema, r as RefreshResultSchema, s as SubmissionsSchema, t as CandidateListSchema, u as createTypertRemoteInfo } from "./remote-aKI5oVO_.js";
 //#region lib/typert.remote-client.src.js
-let _string$value;
-const _string$schema = () => _string$value ??= string();
-let _preferences$value;
-const _preferences$schema = () => _preferences$value ??= object({
-	"history": array(string()).readonly(),
-	"favorites": array(string()).readonly()
-});
-let _submitResult$value;
-const _submitResult$schema = () => _submitResult$value ??= union([
-	object({ "gid": string().readonly() }),
-	object({ "alreadySubmitted": string().readonly() }),
-	object({ "alreadySubmitting": literal(true).readonly() }),
-	object({ "unsubmittable": literal(true).readonly() })
-]);
-let _candidateList$value;
-const _candidateList$schema = () => _candidateList$value ??= array(object({
-	"id": string().readonly(),
-	"sourceId": string().readonly(),
-	"title": string().readonly(),
-	"publishedAt": union([literal(null), string()]).readonly(),
-	"infoHash": union([literal(null), string()]).readonly(),
-	"magnetUri": union([literal(null), string()]).readonly(),
-	"torrentUrl": union([literal(null), string()]).readonly(),
-	"sizeBytes": union([literal(null), number()]).readonly(),
-	"seeders": union([literal(null), number()]).readonly().optional().describe("Swarm seeders when the feed reports them."),
-	"leechers": union([literal(null), number()]).readonly().optional().describe("Swarm leechers when the feed reports them."),
-	"downloads": union([literal(null), number()]).readonly().optional().describe("Completed downloads when the feed reports them."),
-	"sourceUrl": string().readonly(),
-	"submittable": boolean().readonly(),
-	"dedupeKey": string().readonly()
-}));
-let _refreshResult$value;
-const _refreshResult$schema = () => _refreshResult$value ??= object({
-	"candidates": array(object({
-		"id": string().readonly(),
-		"sourceId": string().readonly(),
-		"title": string().readonly(),
-		"publishedAt": union([literal(null), string()]).readonly(),
-		"infoHash": union([literal(null), string()]).readonly(),
-		"magnetUri": union([literal(null), string()]).readonly(),
-		"torrentUrl": union([literal(null), string()]).readonly(),
-		"sizeBytes": union([literal(null), number()]).readonly(),
-		"seeders": union([literal(null), number()]).readonly().optional().describe("Swarm seeders when the feed reports them."),
-		"leechers": union([literal(null), number()]).readonly().optional().describe("Swarm leechers when the feed reports them."),
-		"downloads": union([literal(null), number()]).readonly().optional().describe("Completed downloads when the feed reports them."),
-		"sourceUrl": string().readonly(),
-		"submittable": boolean().readonly(),
-		"dedupeKey": string().readonly()
-	})).readonly(),
-	"discovered": number().readonly(),
-	"known": number().readonly(),
-	"unsubmittable": number().readonly()
-});
-let _settingsInfo$value;
-const _settingsInfo$schema = () => _settingsInfo$value ??= object({
-	"source": object({
-		"kind": union([
-			literal("unknown"),
-			literal("sukebei"),
-			literal("nyaa")
-		]).readonly(),
-		"categories": array(object({
-			"code": string().readonly(),
-			"label": string().readonly()
-		})).readonly()
-	}).readonly(),
-	"effective": object({
-		"endpoint": string().readonly(),
-		"qualityFilter": union([
-			literal("0"),
-			literal("1"),
-			literal("2")
-		]).readonly(),
-		"category": union([
-			literal("0_0"),
-			literal("1_0"),
-			literal("1_1"),
-			literal("1_2"),
-			literal("1_3"),
-			literal("1_4"),
-			literal("1_5"),
-			literal("2_0"),
-			literal("2_1"),
-			literal("2_2")
-		]).readonly()
-	}).readonly()
-});
-let _statusResult$value;
-const _statusResult$schema = () => _statusResult$value ??= object({ "state": string() });
-let _submissions$value;
-const _submissions$schema = () => _submissions$value ??= array(object({
-	"key": string().readonly(),
-	"gid": string().readonly(),
-	"endpoint": string().readonly().optional()
-}));
-let _testConnectionResult$value;
-const _testConnectionResult$schema = () => _testConnectionResult$value ??= union([object({
-	"ok": literal(true).readonly(),
-	"version": string().readonly()
-}), object({
-	"ok": literal(false).readonly(),
-	"reason": union([
-		literal("protocol"),
-		literal("timeout"),
-		literal("invalid"),
-		literal("auth"),
-		literal("unreachable")
-	]).readonly()
-})]);
 const TYPERT_REMOTE = createTypertRemoteInfo({
 	package: "@deepseek-ai/dsh-experimental-downloader",
 	methods: {
@@ -123,20 +14,20 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 				codec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/add:candidateId",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				},
 				strictCodec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/add:candidateId",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				}
 			}],
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader/types#SubmitResult",
-				create: _submitResult$schema,
+				create: () => SubmitResultSchema,
 				description: "the submission outcome, GID, timestamp, and call ID.",
 				jsonSchemaError: "typert tool schema: selected union branches overlap or have no required discriminator"
 			},
@@ -154,7 +45,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader/types#Preferences",
-				create: _preferences$schema,
+				create: () => PreferencesSchema,
 				description: "Committed preferences; persistence failures reject.",
 				jsonSchema: {
 					"type": "object",
@@ -189,20 +80,20 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 				codec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/deleteSearch:keyword",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				},
 				strictCodec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/deleteSearch:keyword",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				}
 			}],
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader/types#Preferences",
-				create: _preferences$schema,
+				create: () => PreferencesSchema,
 				description: "Committed preferences; persistence failures reject.",
 				jsonSchema: {
 					"type": "object",
@@ -234,7 +125,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/list:result",
-				create: _candidateList$schema,
+				create: () => CandidateListSchema,
 				description: "the current candidate set.",
 				jsonSchema: {
 					"type": "array",
@@ -244,46 +135,46 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 							"id": { "type": "string" },
 							"sourceId": { "type": "string" },
 							"title": { "type": "string" },
-							"publishedAt": { "oneOf": [{
+							"publishedAt": { "anyOf": [{
 								"type": "null",
 								"const": null
 							}, { "type": "string" }] },
-							"infoHash": { "oneOf": [{
+							"infoHash": { "anyOf": [{
 								"type": "null",
 								"const": null
 							}, { "type": "string" }] },
-							"magnetUri": { "oneOf": [{
+							"magnetUri": { "anyOf": [{
 								"type": "null",
 								"const": null
 							}, { "type": "string" }] },
-							"torrentUrl": { "oneOf": [{
+							"torrentUrl": { "anyOf": [{
 								"type": "null",
 								"const": null
 							}, { "type": "string" }] },
-							"sizeBytes": { "oneOf": [{
+							"sizeBytes": { "anyOf": [{
 								"type": "null",
 								"const": null
 							}, { "type": "number" }] },
 							"seeders": {
-								"oneOf": [{
+								"description": "Swarm seeders when the feed reports them.",
+								"anyOf": [{
 									"type": "null",
 									"const": null
-								}, { "type": "number" }],
-								"description": "Swarm seeders when the feed reports them."
+								}, { "type": "number" }]
 							},
 							"leechers": {
-								"oneOf": [{
+								"description": "Swarm leechers when the feed reports them.",
+								"anyOf": [{
 									"type": "null",
 									"const": null
-								}, { "type": "number" }],
-								"description": "Swarm leechers when the feed reports them."
+								}, { "type": "number" }]
 							},
 							"downloads": {
-								"oneOf": [{
+								"description": "Completed downloads when the feed reports them.",
+								"anyOf": [{
 									"type": "null",
 									"const": null
-								}, { "type": "number" }],
-								"description": "Completed downloads when the feed reports them."
+								}, { "type": "number" }]
 							},
 							"sourceUrl": { "type": "string" },
 							"submittable": { "type": "boolean" },
@@ -320,7 +211,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader/types#Preferences",
-				create: _preferences$schema,
+				create: () => PreferencesSchema,
 				description: "Committed preferences; persistence failures reject.",
 				jsonSchema: {
 					"type": "object",
@@ -355,20 +246,20 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 				codec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/recordSearch:keyword",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				},
 				strictCodec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/recordSearch:keyword",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				}
 			}],
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader/types#Preferences",
-				create: _preferences$schema,
+				create: () => PreferencesSchema,
 				description: "Committed preferences; persistence failures reject.",
 				jsonSchema: {
 					"type": "object",
@@ -400,7 +291,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader/types#RefreshResult",
-				create: _refreshResult$schema,
+				create: () => RefreshResultSchema,
 				description: "the candidates and discovery counts; source failure preserves the previous cache.",
 				jsonSchema: {
 					"type": "object",
@@ -413,46 +304,46 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 									"id": { "type": "string" },
 									"sourceId": { "type": "string" },
 									"title": { "type": "string" },
-									"publishedAt": { "oneOf": [{
+									"publishedAt": { "anyOf": [{
 										"type": "null",
 										"const": null
 									}, { "type": "string" }] },
-									"infoHash": { "oneOf": [{
+									"infoHash": { "anyOf": [{
 										"type": "null",
 										"const": null
 									}, { "type": "string" }] },
-									"magnetUri": { "oneOf": [{
+									"magnetUri": { "anyOf": [{
 										"type": "null",
 										"const": null
 									}, { "type": "string" }] },
-									"torrentUrl": { "oneOf": [{
+									"torrentUrl": { "anyOf": [{
 										"type": "null",
 										"const": null
 									}, { "type": "string" }] },
-									"sizeBytes": { "oneOf": [{
+									"sizeBytes": { "anyOf": [{
 										"type": "null",
 										"const": null
 									}, { "type": "number" }] },
 									"seeders": {
-										"oneOf": [{
+										"description": "Swarm seeders when the feed reports them.",
+										"anyOf": [{
 											"type": "null",
 											"const": null
-										}, { "type": "number" }],
-										"description": "Swarm seeders when the feed reports them."
+										}, { "type": "number" }]
 									},
 									"leechers": {
-										"oneOf": [{
+										"description": "Swarm leechers when the feed reports them.",
+										"anyOf": [{
 											"type": "null",
 											"const": null
-										}, { "type": "number" }],
-										"description": "Swarm leechers when the feed reports them."
+										}, { "type": "number" }]
 									},
 									"downloads": {
-										"oneOf": [{
+										"description": "Completed downloads when the feed reports them.",
+										"anyOf": [{
 											"type": "null",
 											"const": null
-										}, { "type": "number" }],
-										"description": "Completed downloads when the feed reports them."
+										}, { "type": "number" }]
 									},
 									"sourceUrl": { "type": "string" },
 									"submittable": { "type": "boolean" },
@@ -504,20 +395,20 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 				codec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/resubmit:candidateId",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				},
 				strictCodec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/resubmit:candidateId",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				}
 			}],
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader/types#SubmitResult",
-				create: _submitResult$schema,
+				create: () => SubmitResultSchema,
 				description: "The new gid or a pending/unsupported outcome.",
 				jsonSchemaError: "typert tool schema: selected union branches overlap or have no required discriminator"
 			},
@@ -538,20 +429,20 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 				codec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/search:keyword",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				},
 				strictCodec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/search:keyword",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				}
 			}],
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/search:result",
-				create: _candidateList$schema,
+				create: () => CandidateListSchema,
 				description: "the matching candidates after deduplication.",
 				jsonSchema: {
 					"type": "array",
@@ -561,46 +452,46 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 							"id": { "type": "string" },
 							"sourceId": { "type": "string" },
 							"title": { "type": "string" },
-							"publishedAt": { "oneOf": [{
+							"publishedAt": { "anyOf": [{
 								"type": "null",
 								"const": null
 							}, { "type": "string" }] },
-							"infoHash": { "oneOf": [{
+							"infoHash": { "anyOf": [{
 								"type": "null",
 								"const": null
 							}, { "type": "string" }] },
-							"magnetUri": { "oneOf": [{
+							"magnetUri": { "anyOf": [{
 								"type": "null",
 								"const": null
 							}, { "type": "string" }] },
-							"torrentUrl": { "oneOf": [{
+							"torrentUrl": { "anyOf": [{
 								"type": "null",
 								"const": null
 							}, { "type": "string" }] },
-							"sizeBytes": { "oneOf": [{
+							"sizeBytes": { "anyOf": [{
 								"type": "null",
 								"const": null
 							}, { "type": "number" }] },
 							"seeders": {
-								"oneOf": [{
+								"description": "Swarm seeders when the feed reports them.",
+								"anyOf": [{
 									"type": "null",
 									"const": null
-								}, { "type": "number" }],
-								"description": "Swarm seeders when the feed reports them."
+								}, { "type": "number" }]
 							},
 							"leechers": {
-								"oneOf": [{
+								"description": "Swarm leechers when the feed reports them.",
+								"anyOf": [{
 									"type": "null",
 									"const": null
-								}, { "type": "number" }],
-								"description": "Swarm leechers when the feed reports them."
+								}, { "type": "number" }]
 							},
 							"downloads": {
-								"oneOf": [{
+								"description": "Completed downloads when the feed reports them.",
+								"anyOf": [{
 									"type": "null",
 									"const": null
-								}, { "type": "number" }],
-								"description": "Completed downloads when the feed reports them."
+								}, { "type": "number" }]
 							},
 							"sourceUrl": { "type": "string" },
 							"submittable": { "type": "boolean" },
@@ -637,7 +528,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader/types#SettingsInfo",
-				create: _settingsInfo$schema,
+				create: () => SettingsInfoSchema,
 				jsonSchema: {
 					"type": "object",
 					"properties": {
@@ -725,20 +616,20 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 				codec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/status:gid",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				},
 				strictCodec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/status:gid",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				}
 			}],
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/status:result",
-				create: _statusResult$schema,
+				create: () => StatusResultSchema,
 				description: "the aria2-reported state for that GID.",
 				jsonSchema: {
 					"type": "object",
@@ -761,7 +652,7 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/submissions:result",
-				create: _submissions$schema,
+				create: () => SubmissionsSchema,
 				description: "Records keyed by candidate dedupe key.",
 				jsonSchema: {
 					"type": "array",
@@ -793,21 +684,21 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 				codec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/testConnection:endpoint",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				},
 				strictCodec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/testConnection:endpoint",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				}
 			}],
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader/types#TestConnectionResult",
-				create: _testConnectionResult$schema,
-				jsonSchema: { "oneOf": [{
+				create: () => TestConnectionResultSchema,
+				jsonSchema: { "anyOf": [{
 					"type": "object",
 					"properties": {
 						"ok": {
@@ -857,20 +748,20 @@ const TYPERT_REMOTE = createTypertRemoteInfo({
 				codec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/toggleFavorite:keyword",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				},
 				strictCodec: {
 					mode: "strict",
 					typeSymbol: "@deepseek-ai/dsh-experimental-downloader#download/toggleFavorite:keyword",
-					create: _string$schema,
+					create: () => StringParamSchema,
 					jsonSchema: { "type": "string" }
 				}
 			}],
 			result: {
 				mode: "strict",
 				typeSymbol: "@deepseek-ai/dsh-experimental-downloader/types#Preferences",
-				create: _preferences$schema,
+				create: () => PreferencesSchema,
 				description: "Committed preferences; persistence failures reject.",
 				jsonSchema: {
 					"type": "object",

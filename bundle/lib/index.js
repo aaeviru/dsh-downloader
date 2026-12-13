@@ -31,6 +31,8 @@ const SUKEBEI_CATEGORIES = SUKEBEI_CODES.map((code) => ({
 }));
 /** Config schema category choices. */
 const CATEGORY_CODES = SUKEBEI_CODES;
+/** HTTP(S) endpoint without userinfo. */
+const ENDPOINT_PATTERN = /^https?:\/\/[^@/?#\s]+(?:\/[^\s]*)?$/;
 //#endregion
 //#region lib/types/aria2.js
 /** Base failure type for aria2 calls, including authentication, deadline, and protocol failures. */
@@ -175,7 +177,7 @@ function categoriesFor(kind) {
 }
 /** Validate an HTTP(S) endpoint without userinfo, matching the Config pattern. */
 function isValidEndpoint(value) {
-	return /^https?:\/\/[^@/?#\s]+(?:\/[^\s]*)?$/.test(value);
+	return ENDPOINT_PATTERN.test(value);
 }
 /** Resolve explicit valid filters, then legacy URL values, then defaults. */
 function resolveSettings(input) {
@@ -1438,7 +1440,7 @@ defineMethod("transform", [
 //#region lib/types/config.js
 /** Parse mount settings and supply defaults for omitted fields. */
 const Config = Schema.object({
-	endpoint: Schema.string().pattern(/^https?:\/\/[^@/?#\s]+(?:\/[^\s]*)?$/).default("http://10.0.0.7:8082/jsonrpc").volatile(),
+	endpoint: Schema.string().pattern(ENDPOINT_PATTERN).default("http://10.0.0.7:8082/jsonrpc").volatile(),
 	qualityFilter: Schema.union(QUALITY_FILTERS).volatile(),
 	category: Schema.union(CATEGORY_CODES).volatile(),
 	tokenRef: Schema.string().default("ARIA2_TOKEN"),

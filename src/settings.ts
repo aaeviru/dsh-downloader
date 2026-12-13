@@ -1,4 +1,4 @@
-import { QUALITY_FILTERS, SUKEBEI_CODES, SUKEBEI_CATEGORIES } from './catalog.ts'
+import { ENDPOINT_PATTERN, QUALITY_FILTERS, SUKEBEI_CODES, SUKEBEI_CATEGORIES } from './catalog.ts'
 import type { CategoryOption, EffectiveSettings, SourceKind } from './catalog.ts'
 import { Aria2AuthError, Aria2TimeoutError, Aria2ProtocolError } from './aria2.ts'
 
@@ -21,7 +21,7 @@ export function categoriesFor(kind: SourceKind): readonly CategoryOption[] {
 
 /** Validate an HTTP(S) endpoint without userinfo, matching the Config pattern. */
 export function isValidEndpoint(value: string): boolean {
-  return /^https?:\/\/[^@/?#\s]+(?:\/[^\s]*)?$/.test(value)
+  return ENDPOINT_PATTERN.test(value)
 }
 
 /** Resolve explicit valid filters, then legacy URL values, then defaults. */

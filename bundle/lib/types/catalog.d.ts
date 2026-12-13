@@ -23,4 +23,6 @@ export interface EffectiveSettings {
 export declare const SUKEBEI_CATEGORIES: readonly CategoryOption[];
 /** Config schema category choices. */
 export declare const CATEGORY_CODES: readonly CategoryCode[];
+/** HTTP(S) endpoint without userinfo. */
+export declare const ENDPOINT_PATTERN: RegExp;
 //# sourceMappingURL=catalog.d.ts.map
