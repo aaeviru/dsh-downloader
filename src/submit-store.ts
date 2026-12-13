@@ -1,4 +1,7 @@
-import type { SubmitRecord, SubmitStore } from './coordinator.ts'
+/** Accepted submission records and their serialized JSON-file persistence. */
+import { readJsonFile, writeJsonFileAtomic } from './json-file.ts'
+import type { SubmitRecord, SubmitStore } from './service.ts'
+export type { SubmitRecord, SubmitStore } from './service.ts'
 
 /** Persistence port; one implementation per backend. */
 export interface SubmitStoreBackend {
@@ -25,6 +28,10 @@ export async function createPersistentSubmitStore(backend: SubmitStoreBackend): 
 
   return {
     has: key => records.has(key),
+    get(key) {
+      const record = records.get(key)
+      return record ? { ...record } : undefined
+    },
     list,
     record(key, gid, endpoint) {
       records.set(key, { key, gid, ...(endpoint === undefined ? {} : { endpoint }) })
@@ -44,5 +51,30 @@ export async function createPersistentSubmitStore(backend: SubmitStoreBackend): 
         throw first
       }
     },
+  }
+}
+
+/**
+ * Backend storing submit records as a JSON document at `path`.
+ * @param path - Destination file; missing files load as empty, while malformed contents reject.
+ * @returns A backend that replaces the file through a temporary file and applies owner-only permissions.
+ */
+export function createJsonFileSubmitStoreBackend(path: string): SubmitStoreBackend {
+  return {
+    load: () => readJsonFile(
+      path,
+      () => [],
+      (value) => {
+        if (!Array.isArray(value)) throw new Error()
+        return value.map((record: unknown) => {
+          if (typeof record !== 'object' || record === null || !('key' in record) || !('gid' in record)
+            || typeof record.key !== 'string' || typeof record.gid !== 'string'
+            || ('endpoint' in record && typeof record.endpoint !== 'string')) throw new Error()
+          return { key: record.key, gid: record.gid, ...('endpoint' in record ? { endpoint: record.endpoint as string } : {}) }
+        })
+      },
+      `Invalid submit store at ${path}: expected a JSON array of { key: string, gid: string, endpoint?: string } records`,
+    ),
+    save: records => writeJsonFileAtomic(path, records),
   }
 }

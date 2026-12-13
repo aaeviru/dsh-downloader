@@ -147,11 +147,11 @@ it('B6 refreshed rows submit only the clicked candidate and retain persisted ded
   const other = candidate({ id: 'other', title: 'Other release', dedupeKey: 'other' })
   const add = vi.fn(async () => ({ gid: 'manual-gid' }))
   const service = createDownloadService({
-    preferences: await openPreferencesStore({ load: async () => ({ history: [], favorites: [] }), save: async () => {} }),
     source: { listCandidates: async () => [selected, other] },
     downloader: { add, status: async () => ({ state: 'active' }) },
     store: {
       has: key => records.has(key),
+      get: (key) => { const gid = records.get(key); return gid === undefined ? undefined : { key, gid } },
       record: (key, gid) => { records.set(key, gid) },
       list: () => [...records].map(([key, gid]) => ({ key, gid })),
     },

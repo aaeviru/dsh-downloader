@@ -3,14 +3,15 @@ import type { ToolDefinition } from '@deepseek-ai/dsh-tools'
 import type { DownloadService } from './service.ts'
 
 /**
- * Build the three model tools over a service instance.
- * @param service - Candidate discovery, submission, and status operations invoked by the tools.
+ * Build the three model tools over a lazily resolved service instance.
+ * @param getService - Resolves the shared service for candidate discovery, submission, and status operations.
  * @param options - Clock used to timestamp submission attempts before calling the service.
  * @returns Unregistered search, add, and status tool definitions; service failures propagate to their callers.
  */
-export function createDownloadTools(service: Pick<DownloadService, 'search' | 'add' | 'status'>, options: {
-  readonly clock: () => Date
-}): readonly ToolDefinition[] {
+export function createDownloadTools(
+  getService: () => Promise<Pick<DownloadService, 'search' | 'add' | 'status'>>,
+  options: { readonly clock: () => Date },
+): readonly ToolDefinition[] {
   return [
     defineTool({
       name: 'download_search',
@@ -38,7 +39,7 @@ export function createDownloadTools(service: Pick<DownloadService, 'search' | 'a
         render: (_args, value) => [{ type: 'text', text: `Found ${value.candidates.length} candidates.` }],
       },
       async execute({ keyword }) {
-        const candidates = await service.search(keyword)
+        const candidates = await (await getService()).search(keyword)
         return { candidates: candidates.map(({ id, title, submittable, sizeBytes, infoHash }) => ({
           id, title, submittable, sizeBytes, infoHash,
         })) }
@@ -63,7 +64,7 @@ export function createDownloadTools(service: Pick<DownloadService, 'search' | 'a
       },
       async execute({ candidateId }, exec) {
         const triggeredAt = options.clock().toISOString()
-        const result = await service.add(candidateId)
+        const result = await (await getService()).add(candidateId)
         if ('gid' in result) return { candidateId, outcome: 'added' as const, gid: result.gid, triggeredAt, callId: exec.callId }
         if ('alreadySubmitted' in result) {
           return { candidateId, outcome: 'alreadySubmitted' as const, gid: result.alreadySubmitted, triggeredAt, callId: exec.callId }
@@ -92,7 +93,7 @@ export function createDownloadTools(service: Pick<DownloadService, 'search' | 'a
         render: (_args, value) => [{ type: 'text', text: `Download status: ${value.state}.` }],
       },
       async execute({ gid }) {
-        const { state } = await service.status(gid)
+        const { state } = await (await getService()).status(gid)
         return { gid, state }
       },
     }),

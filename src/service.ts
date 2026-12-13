@@ -1,8 +1,41 @@
-import type { Preferences, PreferencesStore } from './types.ts'
+/** Candidate discovery cache, submission coordination, and status queries. */
 import { dedupeCandidates } from './candidate.ts'
 import type { Candidate } from './candidate.ts'
-import { createDownloadCoordinator } from './coordinator.ts'
-import type { Downloader, Source, SubmitRecord, SubmitResult, SubmitStore } from './coordinator.ts'
+
+/** Associates a deduplication key with the remote identifier of an accepted submission. */
+export interface SubmitRecord {
+  readonly key: string
+  readonly gid: string
+  readonly endpoint?: string
+}
+
+/** Tracks accepted submissions keyed by candidate deduplication key. */
+export interface SubmitStore {
+  has(key: string): boolean
+  get(key: string): SubmitRecord | undefined
+  record(key: string, gid: string, endpoint?: string): void
+  list(): readonly SubmitRecord[]
+}
+
+/** Discovers candidates; retrieval failures reject the listing operation. */
+export interface Source {
+  /** True when the source already returns deduplicated candidates. */
+  readonly deduplicated?: boolean
+  listCandidates(): Promise<readonly Candidate[]>
+}
+
+/** Submits candidates and queries remote state; successful submission returns the remote download identifier. */
+export interface Downloader {
+  add(candidate: Candidate): Promise<{ gid: string }>
+  status(gid: string): Promise<{ state: string }>
+}
+
+/** Distinguishes a new acceptance from a recorded, pending, or unsupported submission without treating skips as failures. */
+export type SubmitResult =
+  | { readonly gid: string }
+  | { readonly alreadySubmitted: string }
+  | { readonly alreadySubmitting: true }
+  | { readonly unsubmittable: true }
 
 /** Read-only discovery results; known counts keys already recorded in the submission store. */
 export interface RefreshResult {
@@ -49,16 +82,6 @@ export class LegacySubmitRecordError extends Error {
 
 /** Caches discovered candidates for identifier-based submission; search replaces the cache and refresh reloads it. */
 export interface DownloadService {
-  /** Read committed keywords without discovery or submission. */
-  preferences(): Promise<Preferences>
-  /** Record a successfully executed keyword; blank input is ignored. */
-  recordSearch(keyword: string): Promise<Preferences>
-  /** Toggle an exact keyword without executing it. */
-  toggleFavorite(keyword: string): Promise<Preferences>
-  /** Remove one history keyword without changing favorites. */
-  deleteSearch(keyword: string): Promise<Preferences>
-  /** Remove history while retaining favorites. */
-  clearHistory(): Promise<Preferences>
   search(keyword: string): Promise<readonly Candidate[]>
   listCandidates(): Promise<readonly Candidate[]>
   add(candidateId: string): Promise<SubmitResult>
@@ -79,21 +102,20 @@ export interface DownloadService {
 }
 
 /**
- * Create the service over the three injected seams.
+ * Create the service over the injected discovery, download, and submission storage seams.
  * @param deps - Discovery, optional keyword-scoped discovery, downloader, and submission storage providers.
- * @returns A service with a private candidate cache; unknown submission identifiers reject with UnknownCandidateError.
+ * @returns A service with a private candidate cache and per-instance in-flight submission protection.
  */
 export function createDownloadService(deps: {
   readonly source: Source
   /** Build a source scoped to one search keyword; defaults to the configured source. */
   readonly makeSource?: (keyword: string) => Source
   readonly downloader: Downloader
-  readonly preferences: PreferencesStore
   readonly store: SubmitStore
   readonly currentEndpoint?: () => string
   readonly tag?: () => string
 }): DownloadService {
-  const coordinator = createDownloadCoordinator({ ...deps, endpoint: () => deps.currentEndpoint?.() })
+  const inFlight = new Set<string>()
   let source = deps.source
   let cache: { tag: string; candidates: readonly Candidate[] } | undefined
   let keyword: string | undefined
@@ -107,17 +129,31 @@ export function createDownloadService(deps: {
 
   async function discover(): Promise<readonly Candidate[]> {
     const tag = deps.tag?.() ?? ''
-    const candidates = dedupeCandidates(await source.listCandidates())
+    const raw = await source.listCandidates()
+    const candidates = source.deduplicated ? raw : dedupeCandidates(raw)
     cache = { tag, candidates }
     return candidates
   }
 
+  async function submit(candidate: Candidate, resubmit: boolean): Promise<SubmitResult> {
+    if (!candidate.submittable) return { unsubmittable: true }
+    const key = candidate.dedupeKey
+    if (!resubmit) {
+      const existing = deps.store.get(key)
+      if (existing !== undefined) return { alreadySubmitted: existing.gid }
+    }
+    if (inFlight.has(key)) return { alreadySubmitting: true }
+    inFlight.add(key)
+    try {
+      const { gid } = await deps.downloader.add(candidate)
+      deps.store.record(key, gid, deps.currentEndpoint?.())
+      return { gid }
+    } finally {
+      inFlight.delete(key)
+    }
+  }
+
   return {
-    async preferences() { return deps.preferences.value },
-    recordSearch: keyword => deps.preferences.addSearch(keyword),
-    toggleFavorite: keyword => deps.preferences.toggleFavorite(keyword),
-    deleteSearch: keyword => deps.preferences.deleteSearch(keyword),
-    clearHistory: () => deps.preferences.clearHistory(),
     async search(value) {
       invalidate()
       value = value.trim()
@@ -134,7 +170,7 @@ export function createDownloadService(deps: {
       const candidates = !cache || cache.candidates.length === 0 ? await discover() : cache.candidates
       const candidate = candidates.find(candidate => candidate.id === candidateId)
       if (!candidate) throw new UnknownCandidateError(candidateId)
-      return coordinator.submit(candidate)
+      return submit(candidate, false)
     },
     submissions() {
       return deps.store.list()
@@ -143,7 +179,7 @@ export function createDownloadService(deps: {
       const candidate = cache?.candidates.find(candidate => candidate.id === candidateId)
         ?? (await discover()).find(candidate => candidate.id === candidateId)
       if (!candidate) throw new UnknownCandidateError(candidateId)
-      return coordinator.resubmit(candidate)
+      return submit(candidate, true)
     },
     async status(gid) {
       const record = deps.store.list().find(record => record.gid === gid)

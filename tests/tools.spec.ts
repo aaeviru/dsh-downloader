@@ -2,9 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { ToolArgsError } from '@deepseek-ai/dsh-tools'
 import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
 import type { Candidate } from '../src/candidate.ts'
-import type { SubmitResult } from '../src/coordinator.ts'
 import { UnknownCandidateError } from '../src/service.ts'
-import type { DownloadService } from '../src/service.ts'
+import type { DownloadService, SubmitResult } from '../src/service.ts'
 import { createDownloadTools } from '../src/tools.ts'
 
 const triggeredAt = '2026-11-05T01:02:03.000Z'
@@ -30,17 +29,13 @@ function setup() {
     submissions: vi.fn(() => []),
     resubmit: vi.fn<DownloadService['resubmit']>(),
     refresh: vi.fn<DownloadService['refresh']>(),
-    preferences: vi.fn<DownloadService['preferences']>(),
-    recordSearch: vi.fn<DownloadService['recordSearch']>(),
-    toggleFavorite: vi.fn<DownloadService['toggleFavorite']>(),
-    deleteSearch: vi.fn<DownloadService['deleteSearch']>(),
-    clearHistory: vi.fn<DownloadService['clearHistory']>(),
   } satisfies DownloadService
-  const tools = createDownloadTools(service, { clock: () => new Date(triggeredAt) })
+  const getService = vi.fn(async () => service)
+  const tools = createDownloadTools(getService, { clock: () => new Date(triggeredAt) })
   function tool(name: string) {
     return tools.find(tool => tool.name === name)!
   }
-  return { service, tools, tool }
+  return { service, getService, tools, tool }
 }
 
 describe('download tools', () => {
@@ -91,10 +86,11 @@ describe('download tools', () => {
 
   it.each([
     ['download_search', 'keyword'], ['download_add', 'candidateId'], ['download_status', 'gid'],
-  ])('B7 rejects missing and non-string arguments for %s', async (name, parameter) => {
-    const { service, tool } = setup()
+  ])('B7 rejects missing and non-string arguments for %s without resolving the service', async (name, parameter) => {
+    const { service, getService, tool } = setup()
     await expect(tool(name).execute({}, exec)).rejects.toBeInstanceOf(ToolArgsError)
     await expect(tool(name).execute({ [parameter]: 42 }, exec)).rejects.toBeInstanceOf(ToolArgsError)
+    expect(getService).not.toHaveBeenCalled()
     expect(service.search).not.toHaveBeenCalled()
     expect(service.add).not.toHaveBeenCalled()
     expect(service.status).not.toHaveBeenCalled()

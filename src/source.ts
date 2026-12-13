@@ -1,10 +1,9 @@
 import { buildFeedUrl } from './settings.ts'
 import type { EffectiveSettings } from './settings.ts'
 import type { SourceKind } from './catalog.ts'
-import { dedupeCandidates } from './candidate.ts'
 import type { Candidate } from './candidate.ts'
 import { parseRssFeed } from './rss.ts'
-import type { Source } from './coordinator.ts'
+import type { Source } from './service.ts'
 
 /** One HTTP response as the RSS source consumes it. */
 export interface FeedResponse {
@@ -56,13 +55,14 @@ export function createRssSource(options: RssSourceOptions): Source {
     return url.toString()
   }
   return {
+    deduplicated: true,
     async listCandidates(): Promise<readonly Candidate[]> {
       const controller = new AbortController()
       const timer = setTimeout(() => { controller.abort() }, options.timeoutMs)
       try {
         const response = await transport(requestUrl(), controller.signal)
         if (!response.ok) throw new FeedFetchError(response.status)
-        return dedupeCandidates(parseRssFeed(await response.text(), { sourceId }))
+        return parseRssFeed(await response.text(), { sourceId })
       } finally {
         clearTimeout(timer)
       }
