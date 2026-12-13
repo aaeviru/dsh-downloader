@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, readdir, rm, stat, writeFile, mkdir } from 'node:fs/promises'
+import { chmod, mkdtemp, readFile, readdir, rm, stat, writeFile, mkdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
@@ -58,6 +58,8 @@ it('roundtrips atomic JSON with owner-only permissions and no temporary residue'
     expect(await backend.load()).toEqual({ history: [], favorites: [] })
     await backend.save({ history: ['a'], favorites: ['b'] })
     expect(await backend.load()).toEqual({ history: ['a'], favorites: ['b'] })
+    await chmod(path, 0o644)
+    await backend.save({ history: ['a'], favorites: ['b'] })
     expect((await stat(path)).mode & 0o777).toBe(0o600)
     expect(await readdir(dir)).toEqual(['preferences.json'])
     for (const invalid of ['{', 'null', '[]', '{}', '{"history":[]}', '{"history":[1],"favorites":[]}', '{"history":[" "],"favorites":[]}', '{"history":["a","a"],"favorites":[]}', JSON.stringify({ history: Array.from({length: 51}, (_, i) => String(i)), favorites: [] })]) {

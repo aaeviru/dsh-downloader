@@ -1,21 +1,19 @@
-import { categoriesFor, classifyConnectionFailure, isValidEndpoint, resolveSettings, sourceKind } from './settings.ts'
-import type { EffectiveSettings } from './settings.ts'
-import type { SettingsInfo, TestConnectionResult } from './types.ts'
-import { createJsonFilePreferencesBackend, openPreferencesStore } from './preferences.ts'
-import type { Preferences } from './preferences.ts'
 import type { Context } from '@deepseek-ai/cordis'
 import { credentialRef } from '@deepseek-ai/dsh-credentials'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { Config } from './config.ts'
 import { createAria2Client } from './aria2.ts'
+import { Config } from './config.ts'
+import { createJsonFilePreferencesBackend, openPreferencesStore } from './preferences.ts'
+import type { Preferences, PreferencesStore } from './preferences.ts'
 import { createDownloadService } from './service.ts'
+import type { DownloadService, Source } from './service.ts'
+import { categoriesFor, classifyConnectionFailure, isValidEndpoint, resolveSettings, sourceKind } from './settings.ts'
+import type { EffectiveSettings } from './settings.ts'
 import { createRssSource } from './source.ts'
-import type { DownloadService } from './service.ts'
-import type { Candidate, RefreshResult, SubmitRecord, SubmitResult } from './types.ts'
-import { createPersistentSubmitStore } from './store.ts'
-import { createJsonFileSubmitStoreBackend } from './store-json.ts'
+import { createJsonFileSubmitStoreBackend, createPersistentSubmitStore } from './submit-store.ts'
+import type { Candidate, RefreshResult, SettingsInfo, SubmitRecord, SubmitResult, TestConnectionResult } from './types.ts'
 
 export type { Config } from './config.ts'
 
@@ -37,28 +35,37 @@ export class DownloadRemote extends TypertRemoteService {
     return Config
   }
 
-  /** The service the tools and the Remote methods share. */
-  readonly service: Omit<DownloadService, 'submissions'>
+  /** Shared download service once submission storage finishes hydrating. */
+  readonly ready: Promise<DownloadService>
 
-  private readonly ready: Promise<DownloadService>
+  private readonly preferencesReady: Promise<PreferencesStore>
 
   constructor(ctx: Context, private readonly config: Config) {
     super(ctx, 'download', { namespace: 'download' })
     const storeReady = createPersistentSubmitStore(
       createJsonFileSubmitStoreBackend(resolveStorePath(config.storePath)),
     )
-    const preferencesReady = openPreferencesStore(createJsonFilePreferencesBackend(resolveStorePath('downloader/preferences.json')))
-    const ready = Promise.all([storeReady, preferencesReady]).then(([store, preferences]) => {
+    const preferencesReady = openPreferencesStore(
+      createJsonFilePreferencesBackend(resolveStorePath('downloader/preferences.json')),
+    )
+    const rssSource = (keyword?: string): Source => ({
+      deduplicated: true,
+      listCandidates: () => createRssSource({
+        feedUrl: config.feedUrl,
+        ...(keyword === undefined ? {} : { keyword }),
+        timeoutMs: config.timeoutMs,
+        filters: { kind: sourceKind(config.feedUrl), settings: this.currentSettings() },
+      }).listCandidates(),
+    })
+    const ready = storeReady.then((store) => {
       const client = async () => createAria2Client({
         endpoint: config.endpoint.get(), timeoutMs: config.timeoutMs,
         token: (await ctx.credentials.resolve(credentialRef(config.tokenRef)))?.value ?? null,
       })
       return createDownloadService({
-        store, preferences,
-        source: { listCandidates: () => createRssSource({ feedUrl: config.feedUrl, timeoutMs: config.timeoutMs,
-          filters: { kind: sourceKind(config.feedUrl), settings: this.currentSettings() } }).listCandidates() },
-        makeSource: keyword => ({ listCandidates: () => createRssSource({ feedUrl: config.feedUrl, keyword, timeoutMs: config.timeoutMs,
-          filters: { kind: sourceKind(config.feedUrl), settings: this.currentSettings() } }).listCandidates() }),
+        store,
+        source: rssSource(),
+        makeSource: keyword => rssSource(keyword),
         currentEndpoint: () => this.currentSettings().endpoint,
         tag: () => {
           const settings = this.currentSettings()
@@ -77,33 +84,22 @@ export class DownloadRemote extends TypertRemoteService {
       })
     })
     this.ready = ready
+    this.preferencesReady = preferencesReady
     // Observe hydration failures through the host lifecycle as well as callers.
     ctx.effect(async () => {
-      await ready
-      const store = await storeReady
-      return async () => { await Promise.all([store.flush(), (await preferencesReady).flush()]) }
+      const [store, preferences] = await Promise.all([storeReady, preferencesReady, ready])
+      return async () => { await Promise.all([store.flush(), preferences.flush()]) }
     })
-    this.service = {
-      preferences: async () => (await ready).preferences(),
-      recordSearch: async keyword => (await ready).recordSearch(keyword),
-      toggleFavorite: async keyword => (await ready).toggleFavorite(keyword),
-      deleteSearch: async keyword => (await ready).deleteSearch(keyword),
-      clearHistory: async () => (await ready).clearHistory(),
-      search: async keyword => (await ready).search(keyword),
-      listCandidates: async () => (await ready).listCandidates(),
-      resubmit: async candidateId => (await ready).resubmit(candidateId),
-      add: async candidateId => (await ready).add(candidateId),
-      status: async gid => (await ready).status(gid),
-      refresh: async () => (await ready).refresh(),
-    }
   }
 
   private currentSettings(): EffectiveSettings {
     const qualityFilter = this.config.qualityFilter.get()
     const category = this.config.category.get()
-    return resolveSettings({ endpoint: this.config.endpoint.get(), feedUrl: this.config.feedUrl,
+    return resolveSettings({
+      endpoint: this.config.endpoint.get(), feedUrl: this.config.feedUrl,
       ...(qualityFilter === undefined ? {} : { qualityFilter }),
-      ...(category === undefined ? {} : { category }) })
+      ...(category === undefined ? {} : { category }),
+    })
   }
 
   /** Read provider choices and effective settings without exposing credentials. */
@@ -119,8 +115,10 @@ export class DownloadRemote extends TypertRemoteService {
     endpoint = endpoint.trim()
     if (!isValidEndpoint(endpoint)) return { ok: false, reason: 'invalid' }
     try {
-      const client = createAria2Client({ endpoint, timeoutMs: this.config.timeoutMs,
-        token: (await this.ctx.credentials.resolve(credentialRef(this.config.tokenRef)))?.value ?? null })
+      const client = createAria2Client({
+        endpoint, timeoutMs: this.config.timeoutMs,
+        token: (await this.ctx.credentials.resolve(credentialRef(this.config.tokenRef)))?.value ?? null,
+      })
       return { ok: true, version: (await client.getVersion()).version }
     } catch (error) { return { ok: false, reason: classifyConnectionFailure(error) } }
   }
@@ -130,8 +128,8 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns Committed preferences; persistence failures reject.
    */
   @Remote('preferences')
-  preferences(): Promise<Preferences> {
-    return this.service.preferences()
+  async preferences(): Promise<Preferences> {
+    return (await this.preferencesReady).value
   }
 
   /**
@@ -140,8 +138,8 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns Committed preferences; persistence failures reject.
    */
   @Remote('recordSearch')
-  recordSearch(keyword: string): Promise<Preferences> {
-    return this.service.recordSearch(keyword)
+  async recordSearch(keyword: string): Promise<Preferences> {
+    return (await this.preferencesReady).addSearch(keyword)
   }
 
   /**
@@ -150,8 +148,8 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns Committed preferences; persistence failures reject.
    */
   @Remote('toggleFavorite')
-  toggleFavorite(keyword: string): Promise<Preferences> {
-    return this.service.toggleFavorite(keyword)
+  async toggleFavorite(keyword: string): Promise<Preferences> {
+    return (await this.preferencesReady).toggleFavorite(keyword)
   }
 
   /**
@@ -160,8 +158,8 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns Committed preferences; persistence failures reject.
    */
   @Remote('deleteSearch')
-  deleteSearch(keyword: string): Promise<Preferences> {
-    return this.service.deleteSearch(keyword)
+  async deleteSearch(keyword: string): Promise<Preferences> {
+    return (await this.preferencesReady).deleteSearch(keyword)
   }
 
   /**
@@ -169,8 +167,8 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns Committed preferences; persistence failures reject.
    */
   @Remote('clearHistory')
-  clearHistory(): Promise<Preferences> {
-    return this.service.clearHistory()
+  async clearHistory(): Promise<Preferences> {
+    return (await this.preferencesReady).clearHistory()
   }
 
   /**
@@ -179,8 +177,8 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns the matching candidates after deduplication.
    */
   @Remote('search')
-  search(keyword: string): Promise<readonly Candidate[]> {
-    return this.service.search(keyword)
+  async search(keyword: string): Promise<readonly Candidate[]> {
+    return (await this.ready).search(keyword)
   }
 
   /**
@@ -188,8 +186,8 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns the current candidate set.
    */
   @Remote('list')
-  list(): Promise<readonly Candidate[]> {
-    return this.service.listCandidates()
+  async list(): Promise<readonly Candidate[]> {
+    return (await this.ready).listCandidates()
   }
 
   /**
@@ -198,8 +196,8 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns the submission outcome, GID, timestamp, and call ID.
    */
   @Remote('add')
-  add(candidateId: string): Promise<SubmitResult> {
-    return this.service.add(candidateId)
+  async add(candidateId: string): Promise<SubmitResult> {
+    return (await this.ready).add(candidateId)
   }
 
   /**
@@ -217,8 +215,8 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns The new gid or a pending/unsupported outcome.
    */
   @Remote('resubmit')
-  resubmit(candidateId: string): Promise<SubmitResult> {
-    return this.service.resubmit(candidateId)
+  async resubmit(candidateId: string): Promise<SubmitResult> {
+    return (await this.ready).resubmit(candidateId)
   }
 
   /**
@@ -227,8 +225,8 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns the aria2-reported state for that GID.
    */
   @Remote('status')
-  status(gid: string): Promise<{ state: string }> {
-    return this.service.status(gid)
+  async status(gid: string): Promise<{ state: string }> {
+    return (await this.ready).status(gid)
   }
 
   /**
@@ -236,7 +234,7 @@ export class DownloadRemote extends TypertRemoteService {
    * @returns the candidates and discovery counts; source failure preserves the previous cache.
    */
   @Remote('refresh')
-  refresh(): Promise<RefreshResult> {
-    return this.service.refresh()
+  async refresh(): Promise<RefreshResult> {
+    return (await this.ready).refresh()
   }
 }

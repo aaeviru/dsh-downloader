@@ -54,7 +54,7 @@ it.each([false, true])('wires persistent store, credentials, tools and disposal 
     apply(ctx as unknown as Context, config)
     await Promise.all(effects)
     const deps = vi.mocked(createDownloadService).mock.calls.at(-1)![0]
-    const [service, options] = vi.mocked(createDownloadTools).mock.calls.at(-1)!
+    const [getService, options] = vi.mocked(createDownloadTools).mock.calls.at(-1)!
     expect(options.clock()).toBeInstanceOf(Date)
     expect(deps.source).toBeDefined()
     expect(register.mock.calls).toHaveLength(3)
@@ -71,7 +71,7 @@ it.each([false, true])('wires persistent store, credentials, tools and disposal 
     }
     expect(await deps.downloader.add(candidate)).toEqual({ gid: 'gid' })
     await deps.downloader.add({ ...candidate, torrentUrl: null })
-    expect(await service.status('gid')).toEqual({ state: 'active' })
+    expect(await (await getService()).status('gid')).toEqual({ state: 'active' })
     await expect(deps.downloader.add({ ...candidate, torrentUrl: null, magnetUri: null })).rejects.toThrow('neither a torrent URL nor a magnet URI')
     expect(requests.map(request => request.params)).toEqual([
       ['token:first', [candidate.torrentUrl]], [[candidate.magnetUri]], ['token:rotated', 'gid'],
@@ -80,7 +80,7 @@ it.each([false, true])('wires persistent store, credentials, tools and disposal 
     deps.store.record('key', 'gid')
     for (const effect of effects) await (await effect)()
     expect(disposers.every(dispose => dispose.mock.calls.length === 1)).toBe(true)
-    const { createJsonFileSubmitStoreBackend } = await import('../src/store-json.ts')
+    const { createJsonFileSubmitStoreBackend } = await import('../src/submit-store.ts')
     expect(await createJsonFileSubmitStoreBackend(join(directory, 'records.json')).load()).toEqual([{ key: 'key', gid: 'gid' }])
   } finally {
     if (previousHome === undefined) delete process.env.DSH_HOME

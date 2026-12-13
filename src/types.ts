@@ -1,7 +1,6 @@
 /** Public boundary types for the Remote namespace. */
 export type { Candidate } from './candidate.ts'
-export type { SubmitRecord, SubmitResult } from './coordinator.ts'
-export type { RefreshResult } from './service.ts'
+export type { RefreshResult, SubmitRecord, SubmitResult } from './service.ts'
 /** Exact keywords in newest-first order. */
 export interface Preferences { readonly history: readonly string[]; readonly favorites: readonly string[] }
 /** Persistence failures reject; callers must retain the last committed value. */

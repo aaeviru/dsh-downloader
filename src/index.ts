@@ -19,7 +19,7 @@ export const inject = ['tools', 'credentials', 'typert']
  */
 export function apply(ctx: Context, config: Config): void {
   const remote = new DownloadRemote(ctx, config)
-  for (const tool of createDownloadTools(remote.service, { clock: () => new Date() })) {
+  for (const tool of createDownloadTools(() => remote.ready, { clock: () => new Date() })) {
     ctx.effect(() => ctx.tools.register(tool))
   }
 }
