@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
 # Unified verification entrypoint for dsh-downloader (workflow.md §4.1).
 # Usage:
-#   ./scripts/verify.sh                 # Run all 8 stages (including DSH Web Playwright smoke)
-#   ./scripts/verify.sh --skip-web      # Run stages 1-7 and skip DSH Web Playwright smoke
-#   ./scripts/verify.sh --allow-dirty-bundle  # Skip clean git status check on bundle/ during local edits
+#   ./scripts/verify.sh            # Run all 8 stages (including DSH Web Playwright smoke)
+#   ./scripts/verify.sh --skip-web # Run stages 1-7 and skip DSH Web Playwright smoke
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,14 +10,11 @@ REPO_ROOT="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 cd "$REPO_ROOT"
 
 SKIP_WEB=0
-ALLOW_DIRTY_BUNDLE=0
 for arg in "$@"; do
   case "$arg" in
     --skip-web) SKIP_WEB=1 ;;
-    --allow-dirty-bundle) ALLOW_DIRTY_BUNDLE=1 ;;
-    --strict-clean) ALLOW_DIRTY_BUNDLE=0 ;;
     -h|--help)
-      sed -n '2,6p' "$0"
+      sed -n '2,5p' "$0"
       exit 0
       ;;
     *)
@@ -53,30 +49,65 @@ git diff --check
 
 echo "==> [2/8] Building plugin bundle and auditing runtime artifacts..."
 ./scripts/build-bundle.sh
-for required in \
-  bundle/package.json \
-  bundle/cordis.patch.yml \
-  bundle/lib/index.js \
-  bundle/lib/client.js \
-  bundle/lib/typert.host.js \
-  bundle/lib/typert.remote-client.js \
-  bundle/locale/en.json; do
-  if [[ ! -f "$REPO_ROOT/$required" ]]; then
-    echo "verify: missing required runtime artifact $required" >&2
-    exit 1
-  fi
-  if ! git -C "$REPO_ROOT" ls-files --error-unmatch "$required" >/dev/null 2>&1; then
-    echo "verify: required runtime artifact is not tracked by git: $required" >&2
-    exit 1
-  fi
-done
-if [[ "$ALLOW_DIRTY_BUNDLE" -eq 0 ]]; then
-  BUNDLE_STATUS="$(git -C "$REPO_ROOT" status --porcelain bundle/)"
-  if [[ -n "$BUNDLE_STATUS" ]]; then
-    echo "verify: bundle/ has uncommitted or untracked changes after rebuild (commit synced bundle/ or pass --allow-dirty-bundle):" >&2
-    echo "$BUNDLE_STATUS" >&2
-    exit 1
-  fi
+HARNESS_DIR="$HARNESS_DIR" REPO_ROOT="$REPO_ROOT" node --input-type=module -e '
+  import fs from "node:fs";
+  import path from "node:path";
+  import { createRequire } from "node:module";
+  const require = createRequire(import.meta.url);
+  const ts = require(`${process.env.HARNESS_DIR}/node_modules/typescript`);
+  const repoRoot = process.env.REPO_ROOT;
+  const bundleDir = path.join(repoRoot, "bundle");
+  const pkg = JSON.parse(fs.readFileSync(path.join(bundleDir, "package.json"), "utf8"));
+
+  const requiredFiles = new Set(["package.json"]);
+  if (typeof pkg.main === "string") requiredFiles.add(pkg.main);
+  if (typeof pkg.types === "string") requiredFiles.add(pkg.types);
+  if (typeof pkg.dsh?.bundle?.patch === "string") requiredFiles.add(pkg.dsh.bundle.patch);
+  for (const target of Object.values(pkg.exports ?? {})) {
+    const entries = typeof target === "string" ? [target] : Object.values(target ?? {});
+    for (const rel of entries) {
+      if (typeof rel === "string" && !rel.includes("*")) requiredFiles.add(rel);
+    }
+  }
+  const sourceLocales = fs.readdirSync(path.join(repoRoot, "locale")).filter(f => f.endsWith(".json")).sort();
+  if (sourceLocales.length === 0) throw new Error("verify: no locale/*.json files found");
+  for (const file of sourceLocales) requiredFiles.add(path.join("locale", file));
+
+  for (const rel of requiredFiles) {
+    const full = path.resolve(bundleDir, rel);
+    if (!fs.existsSync(full)) {
+      console.error(`verify: missing required runtime artifact bundle/${rel}`);
+      process.exit(1);
+    }
+  }
+
+  const libDir = path.join(bundleDir, "lib");
+  const jsFiles = fs.readdirSync(libDir).filter(f => f.endsWith(".js")).sort();
+  let chunkCount = 0;
+  for (const name of jsFiles) {
+    const full = path.join(libDir, name);
+    const { importedFiles } = ts.preProcessFile(fs.readFileSync(full, "utf8"), true, true);
+    for (const entry of importedFiles) {
+      if (!entry.fileName.startsWith("./")) continue;
+      chunkCount += 1;
+      const target = path.resolve(libDir, entry.fileName);
+      if (!fs.existsSync(target)) {
+        console.error(`verify: missing relative chunk ${entry.fileName} imported by bundle/lib/${name}`);
+        process.exit(1);
+      }
+    }
+  }
+  if (chunkCount === 0) {
+    console.error("verify: expected shared Typert relative chunk import in bundle/lib/*.js");
+    process.exit(1);
+  }
+  console.log(`Bundle manifest audit passed (${requiredFiles.size} exported/locale files, ${chunkCount} relative chunk imports verified).`);
+'
+TRACKED_BUNDLE="$(git -C "$REPO_ROOT" ls-files bundle/)"
+if [[ "$TRACKED_BUNDLE" != "bundle/package.json" ]]; then
+  echo "verify: git must track only bundle/package.json under bundle/; found:" >&2
+  echo "$TRACKED_BUNDLE" >&2
+  exit 1
 fi
 
 echo "==> [3/8] Typechecking source and test files (tsconfig.test.json --noEmit)..."

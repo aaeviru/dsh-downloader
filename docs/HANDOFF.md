@@ -26,14 +26,12 @@ git -c credential.helper='!gh auth git-credential' push
 ./scripts/verify.sh
 # 若无 Playwright/Chromium 环境可跳过第 8 步 Web 冒烟：
 ./scripts/verify.sh --skip-web
-# CI/发布前强制校验 bundle/ 与源码完全无未提交差异：
-./scripts/verify.sh --strict-clean
 ```
 
 `./scripts/verify.sh` 按固定顺序依次执行 8 项检查（默认 `DSH_VERIFY_PORT=3299`）：
 
 1. `git diff --check`；
-2. `./scripts/build-bundle.sh` 并核对 `bundle/` 必需运行期文件完整（`--strict-clean` 下同时要求 `bundle/` 无未提交差异）；
+2. `./scripts/build-bundle.sh` 并核对 `bundle/` 必需运行期文件完整且 `bundle/package.json` 受 git 追踪；
 3. `./node_modules/.bin/tsc -p tsconfig.test.json --noEmit`（覆盖 `src/` 与 `tests/`）；
 4. `./node_modules/.bin/vitest run --coverage`（单文件 100% 覆盖率门禁）；
 5. `oxlint`（读取只读 `$DSH_HARNESS_DIR/.oxlintrc.json`，`--tsconfig ./tsconfig.host.json src`）；
@@ -48,7 +46,7 @@ git -c credential.helper='!gh auth git-credential' push
 3. 执行 `tsc -b .` 与 `tsdown`（含 `typert.host.js` 自包含 companion）；
 4. 同步产物至 `bundle/` 并审计 `bundle/lib/index.js`（仅允许 `@deepseek-ai/cordis` 与 `node:*`）与 `bundle/lib/typert.host.js`（零外部依赖）。
 
-构建产物核对要点：改动源码或 `@Remote` 签名后，必须重新跑 `./scripts/build-bundle.sh`，并用 `git status --short bundle` 确认 `bundle/lib/**` 已同步且未被 `.gitignore` 吞掉。
+构建产物核对要点：git 仅追踪 `bundle/package.json`，生成物 `bundle/lib/`、`bundle/locale/` 与 `bundle/cordis.patch.yml` 已在 `.gitignore` 中忽略；每次测试、打包或安装前运行 `./scripts/build-bundle.sh` 按需重建。
 
 ## 3. 环境事实与沙箱限制
 
@@ -62,6 +60,7 @@ git -c credential.helper='!gh auth git-credential' push
 1. **严禁使用 `link:` 目录安装**：执行 `dsh plugin add ./bundle` 会写入 `link:` 依赖，包管理器不会解析依赖，导致桌面端组合挂载失败（`desktop welcome: Web RPC failed`）。安装到 Windows Desktop 前，先启动一次 DSH Desktop 初始化 `desktop` profile 并完全退出，再用 Desktop 自带的 `dsh.cmd`（或 `plugin_manager install_bundle`）传入 `./scripts/pack.sh` 产出的 `.tgz` **绝对路径**：
 
 ```sh
+./scripts/build-bundle.sh
 ./scripts/pack.sh
 # Windows Desktop 示例（使用 Desktop 自带 resources\runtime\cli\bin\dsh.cmd 并传 .tgz 绝对路径）：
 # & '<DSH Desktop 安装目录>\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'F:\path\to\dist\deepseek-ai-dsh-experimental-downloader-0.6.0.tgz'
