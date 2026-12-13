@@ -121,21 +121,21 @@ GitHub 的 Approval 与文本 `[REVIEW] PASS` 是两种不同证据。只有具�
 | Test | 单元测试和核心业务规则 | 必须通过 |
 | Typecheck | Host、Client 及必要测试类型 | 必须通过 |
 | Build | 编译、Typert 生成、Host/Client bundle | 必须通过 |
-| Bundle consistency | 重新生成后，入库 bundle 与源码一致且文件完整 | 必须通过 |
+| Bundle consistency | 重新生成后，`bundle/` 导出入口、类型声明、locale 与共享 chunk 完整且通过外部导入审计 | 必须通过 |
 | Packaging | manifest、patch、入口、依赖和发布文件完整 | 必须通过 |
 | Smoke/Desktop | 实际 DSH 加载、Remote、浏览器和 Desktop 安装 | 初期可以人工或使用专用环境，但必须如实报告 |
 
 GitHub Actions 不应复制一套不同命令；workflow 只准备环境并调用 `./scripts/verify.sh`。验证规则变更必须先改统一入口，再由本地和 CI 同时消费。
 
-若生成的 bundle 入库，验证必须重新生成并检查工作树没有未提交差异，同时核对 Git 实际跟踪的运行期文件；只看到构建命令退出 0 不足以证明 bundle 与源码一致。`dsh.bundle`/patch、`cordis.patch.yml`、Typert schema、Host/Client 入口及 locale 等分发文件按当时实际包结构检查。
+`bundle/` 下仅追踪 `bundle/package.json`，生成物（`bundle/lib/`、`bundle/locale/`、`bundle/cordis.patch.yml`）已写入 `.gitignore` 并按需由 `./scripts/build-bundle.sh` 生成。验证必须重新生成并核对 `bundle/package.json` 声明的全部导出入口、类型声明、相对 chunk、`cordis.patch.yml` 及全部 `locale/*.json` 文件真实存在且通过导入审计。
 
 ### 4.2 当前仓库事实
 
 截至 Issue #29 落地后：
 
-- 仓库已具备统一验证入口 `scripts/verify.sh`（支持 `--skip-web` 与 `--strict-clean`），按固定顺序串起 `git diff --check`、`scripts/build-bundle.sh` 与 bundle 运行期文件核对、`tsc -p tsconfig.test.json --noEmit`、`vitest run --coverage`、`oxlint`、版本对齐且非破坏式的 `scripts/pack.sh`、`scripts/verify-install.sh` 以及轻量 DSH Web 冷安装与 Playwright 冒烟脚本 `scripts/verify-web.sh`；
+- 仓库已具备统一验证入口 `scripts/verify.sh`（支持 `--skip-web`），按固定顺序串起 `git diff --check`、`scripts/build-bundle.sh` 与 `bundle/` 导出及运行期文件完整核对、`tsc -p tsconfig.test.json --noEmit`、`vitest run --coverage`、`oxlint`、版本对齐且非破坏式的 `scripts/pack.sh`、`scripts/verify-install.sh` 以及轻量 DSH Web 冷安装与 Playwright 冒烟脚本 `scripts/verify-web.sh`；
 - `package.json` 已提供 `verify`、`typecheck:test`、`bundle`、`pack:tgz`、`test`、`test:coverage` 与 `watch` script；
-- 仓库尚不存在 `.github/workflows/`，CI 接入时直接调用 `./scripts/verify.sh --strict-clean` 即可与本地门禁保持一致；
+- 仓库尚不存在 `.github/workflows/`，CI 接入时直接调用 `./scripts/verify.sh` 即可与本地门禁保持一致；
 - `docs/HANDOFF.md` 记录了统一入口、分步细节、安装布局约束及已知沙箱限制。
 
 后续若新增或调整门禁检查，必须先更新 `./scripts/verify.sh`，不得为制造绿灯跳过测试或 bundle 核对。

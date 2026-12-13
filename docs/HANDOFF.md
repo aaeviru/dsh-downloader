@@ -60,6 +60,7 @@ git -c credential.helper='!gh auth git-credential' push
 1. **严禁使用 `link:` 目录安装**：执行 `dsh plugin add ./bundle` 会写入 `link:` 依赖，包管理器不会解析依赖，导致桌面端组合挂载失败（`desktop welcome: Web RPC failed`）。安装到 Windows Desktop 前，先启动一次 DSH Desktop 初始化 `desktop` profile 并完全退出，再用 Desktop 自带的 `dsh.cmd`（或 `plugin_manager install_bundle`）传入 `./scripts/pack.sh` 产出的 `.tgz` **绝对路径**：
 
 ```sh
+./scripts/build-bundle.sh
 ./scripts/pack.sh
 # Windows Desktop 示例（使用 Desktop 自带 resources\runtime\cli\bin\dsh.cmd 并传 .tgz 绝对路径）：
 # & '<DSH Desktop 安装目录>\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'F:\path\to\dist\deepseek-ai-dsh-experimental-downloader-0.6.0.tgz'
