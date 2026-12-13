@@ -150,7 +150,7 @@ export const zh: Record<keyof typeof en, string> = {
   downloads: '完成',
 }
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Downloader panel and sidebar copy. */
     downloader: DownloaderKey

@@ -61,9 +61,13 @@ ensure_standalone_pkg() {
   local installed="$standalone_dir/node_modules/$pkg"
   if [[ ! -f "$installed/package.json" ]]; then
     mkdir -p "$standalone_dir"
+    local npm_cache="${NPM_CONFIG_CACHE:-${TMPDIR:-/tmp}/dsh-downloader-npm-cache}"
     echo "build-bundle: installing standalone dependency $pkg@$version into node_modules/.standalone-deps"
-    NPM_CONFIG_CACHE="${NPM_CONFIG_CACHE:-${TMPDIR:-/tmp}/dsh-downloader-npm-cache}" \
-      npm install --no-audit --no-fund --no-save --prefix "$standalone_dir" "${pkg}@${version}" >/dev/null
+    if ! NPM_CONFIG_CACHE="$npm_cache" \
+      npm install --offline --no-audit --no-fund --no-save --prefix "$standalone_dir" "${pkg}@${version}" >/dev/null 2>&1; then
+      NPM_CONFIG_CACHE="$npm_cache" \
+        npm install --no-audit --no-fund --no-save --prefix "$standalone_dir" "${pkg}@${version}" >/dev/null
+    fi
   fi
   ln -sfn "$installed" "$dest"
 }
@@ -145,6 +149,7 @@ HARNESS_DIR="$HARNESS_DIR" node --input-type=module -e '
     "react-dom/client",
     "zod",
     "@deepseek-ai/dsh-client-ui-primitives",
+    "@deepseek-ai/dsh-client-ui-primitives/client",
   ]);
   for (const file of jsFiles) {
     const isClient = file === path.join(libDir, "client.js");

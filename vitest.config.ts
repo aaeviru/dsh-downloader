@@ -14,6 +14,11 @@ const execArgv = process.allowedNodeEnvironmentFlags.has('--webstorage')
 
 export default {
   plugins: [standardDecoratorPlugin()],
+  resolve: {
+    alias: {
+      '@deepseek-ai/dsh-client-ui-primitives/client': `${harnessDir}/packages/client/ui-primitives/src/client/index.ts`,
+    },
+  },
   oxc: {
     tsconfig: false,
     jsx: {
