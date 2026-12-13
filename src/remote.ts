@@ -87,8 +87,7 @@ export class DownloadRemote extends TypertRemoteService {
     this.preferencesReady = preferencesReady
     // Observe hydration failures through the host lifecycle as well as callers.
     ctx.effect(async () => {
-      const [store, preferences] = await Promise.all([storeReady, preferencesReady])
-      await ready
+      const [store, preferences] = await Promise.all([storeReady, preferencesReady, ready])
       return async () => { await Promise.all([store.flush(), preferences.flush()]) }
     })
   }

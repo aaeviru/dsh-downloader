@@ -163,3 +163,24 @@ it('reads live settings and probes staged endpoints without mutating config or s
     expect(await remote.settingsInfo()).toMatchObject({ source: { kind: 'unknown', categories: [] } })
   } finally { vi.unstubAllGlobals() }
 })
+
+it('observes derived ready rejection during startup hydration failure without unhandled rejections', async () => {
+  const hydrationError = new Error('corrupt submissions.json')
+  vi.mocked(createPersistentSubmitStore).mockRejectedValueOnce(hydrationError)
+  const unhandled: unknown[] = []
+  const onUnhandled = (reason: unknown) => { unhandled.push(reason) }
+  process.on('unhandledRejection', onUnhandled)
+  try {
+    const effects: Promise<unknown>[] = []
+    const ctx = {
+      reflect: { provide: vi.fn() }, credentials: { resolve: vi.fn() },
+      effect(callback: () => unknown) { effects.push(Promise.resolve().then(callback)) },
+    } as unknown as Context
+    new DownloadRemote(ctx, DownloadRemote.Config({}))
+    await expect(Promise.all(effects)).rejects.toThrow('corrupt submissions.json')
+    await new Promise(resolve => setImmediate(resolve))
+    expect(unhandled).toEqual([])
+  } finally {
+    process.off('unhandledRejection', onUnhandled)
+  }
+})
