@@ -167,6 +167,3 @@ HARNESS_DIR="$HARNESS_DIR" node --input-type=module -e '
   }
   console.log(`Bundle import audit passed (${jsFiles.length} files checked, including client.js).`);
 '
-
-echo "build-bundle: bundle working-tree changes"
-git -C "$REPO_ROOT" status --porcelain bundle/

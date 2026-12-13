@@ -1,5 +1,8 @@
 node_modules/
 /lib/
+/bundle/lib/
+/bundle/locale/
+/bundle/cordis.patch.yml
 *.log
 .DS_Store
 coverage/

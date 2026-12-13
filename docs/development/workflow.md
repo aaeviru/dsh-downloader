@@ -194,6 +194,6 @@ dsh-downloader/
 - [ ] 统一验证入口已通过；若尚未落地或环境受限，PR 明确列出 `NOT RUN`，不得声称 Ready。
 - [ ] 需要 Critic 的 PR 已有绑定当前 PR HEAD SHA 的有效结论。
 - [ ] 所有阻塞评论已解决，风险和回退方式已记录。
-- [ ] bundle/生成物要求与本次源码一致，未混入 harness 或 lockfile 污染。
+- [ ] `./scripts/build-bundle.sh` 通过且未提交生成物、`deepseek-harness` 或 lockfile 污染。
 - [ ] 关联 Issue 使用正确的关闭或非关闭引用。
 - [ ] 只有人类明确决定后才执行合入。
