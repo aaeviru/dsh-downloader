@@ -23,8 +23,7 @@ export function SettingsPage({ view, form, t, download }: PluginConfigViewProps 
   const [info, setInfo] = useState<SettingsInfo>()
   const [loadError, setLoadError] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [draft, setDraft] = useState<Draft>({ endpoint: '', qualityFilter: '0', category: '0_0' })
-  const touched = useRef(new Set<Field>())
+  const [edits, setEdits] = useState<Partial<Draft>>({})
   const [saving, setSaving] = useState(false)
   const [testing, setTesting] = useState(false)
   const [categoryOpen, setCategoryOpen] = useState(false)
@@ -45,10 +44,10 @@ export function SettingsPage({ view, form, t, download }: PluginConfigViewProps 
     } catch { setLoadError(true) } finally { setLoading(false) }
   }, [download])
   useEffect(() => { void load() }, [load])
-  useEffect(() => {
-    if (info && touched.current.size === 0) setDraft(readDraft(form?.state.value, info))
-  }, [form?.state.value, info])
 
+  const accepted = info ? readDraft(form?.state.value, info) : { endpoint: '', qualityFilter: '0', category: '0_0' }
+  const draft: Draft = { ...accepted, ...edits }
+  const touchedFields = Object.keys(edits) as Field[]
   const valid = ENDPOINT_PATTERN.test(draft.endpoint)
   const editable = form?.state.status === 'ready' && form.state.writable
   const sourceControlsDisabled = !editable || saving || info?.source.kind !== 'sukebei'
@@ -74,18 +73,17 @@ export function SettingsPage({ view, form, t, download }: PluginConfigViewProps 
   }, [categoryMenuOpen])
 
   function change(field: Field, value: string) {
-    touched.current.add(field)
-    setDraft(previous => ({ ...previous, [field]: value }))
+    setEdits(previous => ({ ...previous, [field]: value }))
     setMessage(undefined)
     setTestMessage(undefined)
   }
   async function save() {
-    if (!form || !editable || saving || !valid || touched.current.size === 0) return
-    const ops = [...touched.current].map(field => ({ op: 'set' as const, path: [field], value: draft[field] }))
+    if (!form || !editable || saving || !valid || touchedFields.length === 0) return
+    const ops = touchedFields.map(field => ({ op: 'set' as const, path: [field], value: draft[field] }))
     setSaving(true)
     try {
       if (await form.mutate(ops, form.state.revision)) {
-        touched.current.clear()
+        setEdits({})
         setMessage({ text: t('saved'), error: false })
         await load()
       } else setMessage({ text: t('saveFailed'), error: true })
@@ -313,7 +311,7 @@ export function SettingsPage({ view, form, t, download }: PluginConfigViewProps 
         <Button
           variant="primary"
           size="sm"
-          disabled={!editable || saving || touched.current.size === 0 || !valid}
+          disabled={!editable || saving || touchedFields.length === 0 || !valid}
           onClick={() => { void save() }}
         >
           {t(saving ? 'saving' : 'save')}
@@ -323,8 +321,7 @@ export function SettingsPage({ view, form, t, download }: PluginConfigViewProps 
           size="sm"
           disabled={saving || testing}
           onClick={() => {
-            touched.current.clear()
-            setDraft(readDraft(form.state.value, info))
+            setEdits({})
             setCategoryOpen(false)
             setMessage(undefined)
             setTestMessage(undefined)

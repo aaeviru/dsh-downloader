@@ -7,7 +7,7 @@
 | 项 | 值 |
 |---|---|
 | 插件仓库 | `~/projects/project/dsh-downloader`（远端 `aaeviru/dsh-downloader`）；任务开发使用独立 worktree |
-| DSH 只读参考 | `~/projects/project/deepseek-harness`（可用 `DSH_HARNESS_DIR` 或 `DSH_CHECKOUT` 覆盖，基线 `dsh-v0.2.2-rc.5`）；严禁修改其 workspace、`tsconfig.*.json` 或 `pnpm-lock.yaml` |
+| DSH 只读参考 | `~/projects/project/deepseek-harness`（可用 `DSH_HARNESS_DIR` 或 `DSH_CHECKOUT` 覆盖，基线 `dsh-v0.3.0-rc.1`，`engines.dsh` `>=0.3.0-rc.1 <0.4.0`）；严禁修改其 workspace、`tsconfig.*.json` 或 `pnpm-lock.yaml` |
 | 共享会话工作区 | `/home/aaevi/projects`（入口见该目录 `AGENTS.md`） |
 
 推送（无凭据环境使用 `gh` 凭据助手）：
@@ -63,7 +63,7 @@ git -c credential.helper='!gh auth git-credential' push
 ./scripts/build-bundle.sh
 ./scripts/pack.sh
 # Windows Desktop 示例（使用 Desktop 自带 resources\runtime\cli\bin\dsh.cmd 并传 .tgz 绝对路径）：
-# & '<DSH Desktop 安装目录>\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'F:\path\to\dist\deepseek-ai-dsh-experimental-downloader-0.6.0.tgz'
+# & '<DSH Desktop 安装目录>\resources\runtime\cli\bin\dsh.cmd' plugin --profile desktop add 'F:\path\to\dist\deepseek-ai-dsh-experimental-downloader-0.7.0.tgz'
 ```
 
 2. **严禁把宿主包写进 `bundle/package.json` 的 `dependencies`**：引入 `dsh-tools` / `dsh-agent` 等宿主包会在 profile 装进第二套宿主服务图（`deployment:persona-prefix is already registered`）。宿主提供的 `@deepseek-ai/cordis` 放在 `peerDependencies`，其余运行期依赖通过 `tsdown` 内联进 `bundle/lib/`。
