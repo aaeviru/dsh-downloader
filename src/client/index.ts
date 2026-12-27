@@ -10,7 +10,7 @@ export const inject = ['remote', 'slots', 'locale']
 /** Mount the generated transport and UI, releasing both on failure or unload. */
 export async function apply(ctx: Context): Promise<() => Promise<void>> {
   const transport = ctx.plugin(async (owner) => { await owner.remote.$mount(downloadRemote) })
-  const ui = ctx.inject(['remote.download', 'slots', 'locale'], (scope) => {
+  const ui = ctx.inject(['remote:download', 'slots', 'locale'], (scope) => {
     mountDownloader(scope, scope.remote.download)
   })
   const dispose = ctx.effect(function* () {
